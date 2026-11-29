@@ -45,3 +45,10 @@ export function sentRecently(phone, template, days = 3) {
   const v = load().sent[`${phoneKey(phone)}|${template}`];
   return Boolean(v && Date.now() - new Date(v.at).getTime() < days * 86_400_000);
 }
+
+// Read-only, for audits: every template recorded for a phone, and the auto mark of an order.
+export function sentFor(phone) {
+  const k = phoneKey(phone);
+  return Object.entries(load().sent).filter(([key]) => key.startsWith(k + '|')).map(([key, v]) => ({ template: key.split('|')[1], at: v.at }));
+}
+export function autoMark(orderId) { return load().orders[String(orderId)] || null; }
