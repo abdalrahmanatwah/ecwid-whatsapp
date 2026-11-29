@@ -5,7 +5,7 @@ import { listRecentDeliveries } from './bosta_list.js';
 import { normalizeBosta } from './sales_rows.js';
 import { allQpOrders } from './qp_orders.js';
 import { qpOutcome } from './qp_ecwid.js';
-import { sentRecently } from './auto_marks.js';
+import { sentRecently, sentFor, autoMark } from './auto_marks.js';
 import { store } from './store.js';
 import { phoneKeys } from './phones.js';
 
@@ -31,6 +31,8 @@ export async function deliveredAudit(days = 7) {
     const sent = key ? sentRecently(`20${key}`, TEMPLATE, days + 5) : false;
     out.bosta.push({ tracking: n.tracking, delivered: n.deliveredDate, cod: n.amount, phone: mask(phone), sent,
       ecwidOrder: rec?.orderId || null, trackStatus: rec?.status || null,
+      recTo: mask(rec?.to), recReplied: mask(rec?.repliedBy), recUpdated: rec?.updatedAt || null,
+      sentToRec: rec ? sentFor(rec.repliedBy || rec.to) : [], sentToReceiver: key ? sentFor(`20${key}`) : [], mark: rec ? autoMark(rec.orderId) : null,
       why: sent ? null : !rec ? 'مش متتبّع (مالوش أوردر إيكود متربط)' : rec.status !== 'delivered' ? `التتبع لسه شايفه: ${rec.status || rec.lastState || '?'}` : 'اتعلم Delivered بس الرسالة ما اتبعتتش' });
   }
 
