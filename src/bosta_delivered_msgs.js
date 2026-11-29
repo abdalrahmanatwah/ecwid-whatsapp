@@ -3,7 +3,7 @@
 // list — so shipments with no Ecwid order (WhatsApp / phone orders) get it
 // too, and a missed send in the order-tracking step is caught here.
 //
-// Skips a phone that already got that template in the last 14 days (the
+// Skips a phone that already got that template in the last 4 days (the
 // tracking step, the QP sync and the manual-close watcher all record sends).
 // First run only remembers what is already delivered: nothing old is sent.
 // Every 30 minutes. Status: GET /dashboard/bosta-delivered-msgs/status
@@ -22,6 +22,7 @@ const EVERY_MS = Number(process.env.BOSTA_DELIVERED_MSGS_MINUTES || 30) * 60_000
 const TEMPLATE = process.env.DELIVERED_TEMPLATE_NAME || '';
 const LANG = process.env.WHATSAPP_TEMPLATE_LANG || 'ar';
 const DAY = 86_400_000;
+const DEDUPE_DAYS = Number(process.env.BOSTA_DELIVERED_DEDUPE_DAYS || 4); // same phone + template within this many days → skip
 
 function load() {
   try { if (existsSync(FILE)) return JSON.parse(readFileSync(FILE, 'utf8')); } catch { /* fresh */ }
@@ -56,7 +57,7 @@ export async function runBostaDeliveredMessages({ force = false, dryRun = false 
       const key = phoneKeys(d.receiver?.phone || d.receiver?.secondPhone || '')[0];
       if (!key) { result.noPhone.push(n.tracking); s.handled[n.tracking] = { skipped: 'no phone', at: new Date().toISOString() }; continue; }
       const to = `20${key}`;
-      if (sentRecently(to, TEMPLATE, 14)) { result.already++; s.handled[n.tracking] = { skipped: 'sent recently', at: new Date().toISOString() }; continue; }
+      if (sentRecently(to, TEMPLATE, DEDUPE_DAYS)) { result.already++; s.handled[n.tracking] = { skipped: 'sent recently', at: new Date().toISOString() }; continue; }
       if (dryRun) { result.sent.push(n.tracking); continue; }
       try {
         await sendTemplate(to, TEMPLATE, LANG);
