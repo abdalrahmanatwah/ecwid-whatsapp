@@ -71,6 +71,9 @@ app.get('/', (_req, res) => res.send('Ecwid → WhatsApp order confirmation: run
  * ------------------------------------------------------------------ */
 app.use('/dashboard/sheet-sync', requireAuth, sheetSyncRouter);
 // Are Bosta deliveries marked Delivered on Ecwid? ?days=21, &fix=1 to mark them.
+app.get('/dashboard/bosta-delivered-msgs/status', requireAuth, async (_req, res) => {
+  const { bostaDeliveredMsgsStatus } = await import('./bosta_delivered_msgs.js'); res.json(bostaDeliveredMsgsStatus());
+});
 app.get('/dashboard/delivered-audit', requireAuth, async (req, res) => {
   try { const { deliveredAudit } = await import('./delivered_audit.js'); res.json(await deliveredAudit(Math.min(30, Number(req.query.days) || 7))); }
   catch (e) { res.status(500).json({ error: e.message }); }
