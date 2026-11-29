@@ -63,9 +63,15 @@ export function allocate(purchases, sales) {
   const out = {};
   const open = purchases
     .filter((p) => p.date && norm(p.key) && p.qty > 0)
-    .map((p) => ({ ...p, k: String(p.key).toLowerCase().replace(/\s+/g, ''), left: p.qty }))
+    // A hand count (P) with a "counted on" date (W): the row starts that day
+    // with qty - count pairs left, and only sales after it are matched.
+    .map((p) => {
+      const counted = p.countedOn && p.manual != null;
+      return { ...p, counted, k: String(p.key).toLowerCase().replace(/\s+/g, ''), left: counted ? Math.max(0, p.qty - p.manual) : p.qty };
+    })
     .sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row);
-  for (const p of purchases) out[p.row] = { sold: 0, last: null, units: [] };
+  for (const p of purchases) out[p.row] = { sold: 0, last: null, units: [], base: 0 };
+  for (const p of open) if (p.counted) { out[p.row].sold = p.manual; out[p.row].base = p.manual; }
   const keys = [...new Set(open.map((p) => p.k))];
   for (const s of [...sales].sort((a, b) => a.date.localeCompare(b.date))) {
     const rowPairs = Math.max(1, (s.pairs || []).map(Number).filter((x) => x > 0).reduce((a, b) => a + b, 0));
@@ -81,6 +87,7 @@ export function allocate(purchases, sales) {
       for (const p of open) {
         if (!units) break;
         if (p.k !== k || p.date > s.date || !p.left) continue;
+        if (p.counted && s.date <= p.countedOn) continue;
         const take = Math.min(units, p.left);
         p.left -= take;
         units -= take;
