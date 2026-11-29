@@ -501,9 +501,10 @@ async function syncPurchases(tabs, dryRun) {
   if (!tabs.some((t) => t.title === PURCHASES_TAB)) return { skipped: `no "${PURCHASES_TAB}" tab` };
   const today = cairoToday();
   const year = Number(today.slice(0, 4));
-  const rows = await sheets.getFormulas(SHEET_ID, `${q(PURCHASES_TAB)}!A${P_FIRST}:V500`);
+  const rows = await sheets.getFormulas(SHEET_ID, `${q(PURCHASES_TAB)}!A${P_FIRST}:W500`);
   const purchases = rows
-    .map((r, i) => ({ row: P_FIRST + i, date: parseDate(r?.[0], year), key: String(r?.[1] || '').trim(), price: Number(r?.[2]) || 0, qty: Number(r?.[3]) || 0, raw: r || [] }))
+    .map((r, i) => ({ row: P_FIRST + i, date: parseDate(r?.[0], year), key: String(r?.[1] || '').trim(), price: Number(r?.[2]) || 0, qty: Number(r?.[3]) || 0, raw: r || [],
+      manual: typeof r?.[15] === 'number' ? r[15] : null, countedOn: parseDate(r?.[22], year) }))
     .filter((p) => p.key && p.qty > 0);
   if (!purchases.length) return { purchases: 0 };
   const from = purchases.map((p) => p.date).filter(Boolean).sort()[0];
@@ -530,7 +531,8 @@ async function syncPurchases(tabs, dryRun) {
   for (const p of purchases) {
     const { last, units } = result[p.row];
     // Column P: pairs sold as counted by hand — wins over the automatic count.
-    const manual = typeof p.raw[15] === 'number' ? p.raw[15] : null;
+    // With a "counted on" date (W) the count is the start and later sales add on.
+    const manual = p.countedOn && p.manual != null ? result[p.row].sold : (typeof p.raw[15] === 'number' ? p.raw[15] : null);
     const sold = manual ?? result[p.row].sold;
     const f = rowFormulas(p.row);
     const cash = p.date ? cashCycles(p, adjustUnits(units, manual, today), today, CYCLE_MONTHS) : { collected: 0, paidBackOn: null, cycles: [] };
@@ -582,7 +584,7 @@ async function syncPurchases(tabs, dryRun) {
   // Stock sitting more than two months → WhatsApp alert (once, then weekly).
   const stale = staleStock(purchases.map((p) => ({
     key: p.key, date: p.date, qty: p.qty, price: p.price,
-    sold: typeof p.raw[15] === 'number' ? p.raw[15] : result[p.row].sold,
+    sold: p.countedOn && p.manual != null ? result[p.row].sold : (typeof p.raw[15] === 'number' ? p.raw[15] : result[p.row].sold),
     liquidated: Number(p.raw[16]) || 0, last: result[p.row].last,
   })), today, loadState().stockAlerts || {});
   const due = stale.filter((x) => x.due);
