@@ -20,12 +20,14 @@ export function cairoDay(v) {
 }
 
 // Pure filter, so it can be tested: which orders are hand-marked private deliveries.
-export function pickManualPrivate(orders, { start = PRIVATE_AUTO_START, auto = () => false } = {}) {
+export function pickManualPrivate(orders, { start = PRIVATE_AUTO_START, auto = () => false, effectiveUpdate = (o) => (o.updateTimestamp ? o.updateTimestamp * 1000 : Date.parse(String(o.updateDate || '').replace(' ', 'T').replace(' +0000', 'Z')) || 0) } = {}) {
   const picked = [];
   const skipped = [];
   for (const o of orders) {
     if (String(o.fulfillmentStatus) !== DELIVERED) continue;
-    const day = cairoDay(o.updateTimestamp || o.updateDate);
+    // Delivery day = the order's real last change (a staff note we wrote doesn't count).
+    const eff = effectiveUpdate(o);
+    const day = eff ? cairoDay(Math.floor(eff / 1000)) : null;
     if (!day || day < start) continue;
     const id = String(o.id ?? o.orderNumber);
     if (auto(id) || auto(String(o.orderNumber))) continue; // closed by Bosta / QP automation
@@ -35,13 +37,13 @@ export function pickManualPrivate(orders, { start = PRIVATE_AUTO_START, auto = (
 }
 
 export async function manualPrivateSales(priceTable) {
-  const [{ searchOrders }, { isAuto }, { privateSale }] = await Promise.all([
-    import('./ecwid.js'), import('./auto_marks.js'), import('./sales_rows.js'),
+  const [{ searchOrders }, { isAuto }, { privateSale }, { effectiveUpdateMs }] = await Promise.all([
+    import('./ecwid.js'), import('./auto_marks.js'), import('./sales_rows.js'), import('./note_touches.js'),
   ]);
   const fromDay = Date.parse(PRIVATE_AUTO_START + 'T00:00:00+02:00');
   const from = Math.floor(Math.max(fromDay, Date.now() - LOOKBACK_DAYS * 864e5) / 1000);
   const orders = await searchOrders(from, null, 'updated');
-  const { picked, skipped } = pickManualPrivate(orders, { auto: isAuto });
+  const { picked, skipped } = pickManualPrivate(orders, { auto: isAuto, effectiveUpdate: (o) => effectiveUpdateMs(o) });
   const sales = picked.map(({ order, day }) => privateSale(order, priceTable, day, PRIVATE_COURIER_FEE));
   return { sales, skipped };
 }

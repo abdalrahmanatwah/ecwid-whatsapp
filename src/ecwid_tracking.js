@@ -17,6 +17,7 @@ import { sendTemplate, sendTemplateWithButtons } from './whatsapp.js';
 import { markAuto, noteSent } from './auto_marks.js';
 import { normalizePhone } from './phone.js';
 import { store } from './store.js';
+import { reallyUpdatedSince } from './note_touches.js';
 import { notifyMerchant } from './notify.js';
 
 const COUNTRY = process.env.DEFAULT_COUNTRY_CODE || '20';
@@ -240,7 +241,9 @@ export async function adoptShippedOrders({ now = Date.now(), search = searchOrde
   const last = store.getMeta('adoptShippedAt');
   if (last && now - new Date(last).getTime() < LOOK_EVERY_MS) return [];
   store.setMeta('adoptShippedAt', new Date(now).toISOString());
-  const orders = await search(Math.floor((now - LOOK_MAX_DAYS * 86_400_000) / 1000), null, 'updated');
+  const since = now - LOOK_MAX_DAYS * 86_400_000;
+  // A staff note we wrote is not a shipment event — skip note-only updates.
+  const orders = reallyUpdatedSince(await search(Math.floor(since / 1000), null, 'updated'), since);
   const recs = new Map(store.list().map((r) => [String(r.orderId), r]));
   const adopted = [];
   for (const o of orders) {

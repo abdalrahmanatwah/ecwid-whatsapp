@@ -18,6 +18,7 @@ import { sendTemplate } from './whatsapp.js';
 import { normalizePhone } from './phone.js';
 import { isAuto, noteSent, sentRecently } from './auto_marks.js';
 import { notifyMerchant } from './notify.js';
+import { reallyUpdatedSince } from './note_touches.js';
 
 const ENABLED = String(process.env.ECWID_MANUAL_MESSAGES ?? 'true').toLowerCase() !== 'false';
 const FILE = process.env.ECWID_MANUAL_MSGS_FILE || '/var/data/ecwid_manual_msgs.json';
@@ -83,7 +84,9 @@ export async function runEcwidManualMessages({ force = false, dryRun = false } =
   running = true;
   try {
     const at = new Date().toISOString();
-    const orders = await searchOrders(Math.floor((Date.now() - 2 * DAY) / 1000), undefined, 'updated');
+    const since = Date.now() - 2 * DAY;
+    // Orders whose only recent change is our own staff note don't count.
+    const orders = reallyUpdatedSince(await searchOrders(Math.floor(since / 1000), undefined, 'updated'), since);
     const result = { at, dryRun, checked: orders.length, sent: [], skipped: [], failed: [] };
     if (!s.seeded) {
       // First run: remember what's already closed, message nobody.

@@ -32,7 +32,9 @@ dashboardRouter.get('/api/metrics', async (req, res) => {
       searchOrders(window.fromUnix, window.toUnix, 'created'),
     ]);
 
-    const metrics = computeMetrics(resolvedOrders, inTransitOrders, placedOrders.length);
+    const { reallyUpdatedSince } = await import('./note_touches.js');
+    const resolved = reallyUpdatedSince(resolvedOrders, window.fromUnix * 1000);
+    const metrics = computeMetrics(resolved, inTransitOrders, placedOrders.length);
     res.json({ window: { label: window.label, from: window.fromUnix, to: window.toUnix }, ...metrics });
   } catch (e) {
     console.error('[dashboard] metrics fetch failed:', e.message);
