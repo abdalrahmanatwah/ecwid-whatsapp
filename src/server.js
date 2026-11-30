@@ -7,7 +7,7 @@ import { updateOrder } from './ecwid.js';
 import { sendText, sendTemplate } from './whatsapp.js';
 import { store } from './store.js';
 import { startPolling } from './poller.js';
-import { notifyMerchant, merchantNumber } from './notify.js';
+import { notifyMerchant, merchantNumber, noteMerchantInbound, noteStatus, merchantNotifyStatus } from './notify.js';
 import { dashboardRouter } from './dashboard.js';
 import { requireAuth } from './auth.js';
 import * as qpOrders from './qp_orders.js';
@@ -71,6 +71,7 @@ app.get('/', (_req, res) => res.send('Ecwid → WhatsApp order confirmation: run
  * ------------------------------------------------------------------ */
 app.use('/dashboard/sheet-sync', requireAuth, sheetSyncRouter);
 // Are Bosta deliveries marked Delivered on Ecwid? ?days=21, &fix=1 to mark them.
+app.get('/dashboard/merchant-notify/status', requireAuth, (_req, res) => res.json(merchantNotifyStatus()));
 app.get('/dashboard/bosta-delivered-msgs/status', requireAuth, async (_req, res) => {
   const { bostaDeliveredMsgsStatus } = await import('./bosta_delivered_msgs.js'); res.json(bostaDeliveredMsgsStatus());
 });
@@ -164,6 +165,7 @@ app.post('/webhooks/whatsapp', async (req, res) => {
         // Delivery status updates (sent / delivered / read / failed). A "failed"
         // status carries the reason WhatsApp didn't deliver — quality limits, etc.
         for (const st of change.value?.statuses || []) {
+          try { await noteStatus(st); } catch (e) { console.warn('[merchant] status note failed:', e.message); }
           if (st.status === 'failed') {
             const errs = (st.errors || [])
               .map((e) => `${e.code} ${e.title}${e.error_data?.details ? ' — ' + e.error_data.details : ''}`)
@@ -176,6 +178,7 @@ app.post('/webhooks/whatsapp', async (req, res) => {
 
         const messages = change.value?.messages || [];
         for (const msg of messages) {
+          noteMerchantInbound(msg.from); // the owner wrote → free-text alerts work for 24h
           const payload = extractButtonPayload(msg);
           if (!payload) continue;
 
