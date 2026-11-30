@@ -71,6 +71,31 @@ app.get('/', (_req, res) => res.send('Ecwid → WhatsApp order confirmation: run
  * ------------------------------------------------------------------ */
 app.use('/dashboard/sheet-sync', requireAuth, sheetSyncRouter);
 // Are Bosta deliveries marked Delivered on Ecwid? ?days=21, &fix=1 to mark them.
+app.get('/dashboard/incident/orders-info', requireAuth, async (req, res) => {
+  try {
+    const { getOrder } = await import('./ecwid.js');
+    const { isAuto } = await import('./auto_marks.js');
+    const ids = String(req.query.ids || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 80);
+    const out = [];
+    for (const id of ids) {
+      try {
+        const o = await getOrder(id);
+        const note = String(o.privateAdminNotes || '').split('\n').find((l) => l.includes('🚚')) || null;
+        out.push({ id, created: String(o.createDate || '').slice(0, 10), updated: String(o.updateDate || '').slice(0, 16), ful: o.fulfillmentStatus, tracking: o.trackingNumber || null, auto: isAuto(id), note });
+      } catch (e) { out.push({ id, error: e.message.slice(0, 80) }); }
+    }
+    res.json(out);
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.get('/dashboard/incident/manual-msgs', requireAuth, async (_req, res) => {
+  try {
+    const fs = await import('node:fs');
+    const f = process.env.ECWID_MANUAL_MSGS_FILE || '/var/data/ecwid_manual_msgs.json';
+    const s = JSON.parse(fs.readFileSync(f, 'utf8'));
+    const recent = Object.entries(s.handled).filter(([, v]) => Date.now() - Date.parse(v.at) < 6 * 3600e3);
+    res.json({ lastRunAt: s.lastRunAt, lastResult: s.lastResult, recent });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.get('/dashboard/ship-notes/status', requireAuth, async (_req, res) => { const m = await import('./ship_notes.js'); res.json(m.shipNotesStatus()); });
 app.get('/dashboard/ship-notes/run', requireAuth, async (req, res) => {
   try { const m = await import('./ship_notes.js'); res.json(await m.runShipNotes({ force: true, dryRun: req.query.dry === '1', ...(req.query.days ? { days: Math.min(120, Number(req.query.days)) } : {}) })); }
