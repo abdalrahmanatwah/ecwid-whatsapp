@@ -87,6 +87,16 @@ app.get('/dashboard/incident/orders-info', requireAuth, async (req, res) => {
     res.json(out);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+app.get('/dashboard/incident/since', requireAuth, async (req, res) => {
+  try {
+    const since = String(req.query.since || '2026-11-30T20:10:00Z');
+    const { sentSince } = await import('./auto_marks.js');
+    const { store } = await import('./store.js');
+    const recs = store.list().filter((r) => (r.trackingFoundAt && r.trackingFoundAt >= since) || (r.updatedAt && r.updatedAt >= since))
+      .map((r) => ({ order: r.orderNumber || r.orderId, status: r.status, adopted: Boolean(r.adopted), found: r.trackingFoundAt || null, updated: r.updatedAt, last: r.lastState || null }));
+    res.json({ since, templatesSent: sentSince(since), trackingRecords: recs });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.get('/dashboard/incident/manual-msgs', requireAuth, async (_req, res) => {
   try {
     const fs = await import('node:fs');

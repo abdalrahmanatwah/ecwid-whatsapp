@@ -52,3 +52,9 @@ export function sentFor(phone) {
   return Object.entries(load().sent).filter(([key]) => key.startsWith(k + '|')).map(([key, v]) => ({ template: key.split('|')[1], at: v.at }));
 }
 export function autoMark(orderId) { return load().orders[String(orderId)] || null; }
+
+// Read-only, for audits: every template sent since a time.
+export function sentSince(iso) {
+  const t = Date.parse(iso);
+  return Object.entries(load().sent).filter(([, v]) => Date.parse(v.at) >= t).map(([k, v]) => ({ phone: '…' + k.split('|')[0].slice(-4), template: k.split('|')[1], at: v.at }));
+}
