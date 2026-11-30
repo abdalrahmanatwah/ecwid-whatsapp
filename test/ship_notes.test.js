@@ -25,3 +25,7 @@ test('shipped 12h+ with no carrier → private', () => {
 test('not shipped → nothing', () => {
   assert.equal(carrierLine({ ...base, fulfillmentStatus: 'PROCESSING' }, { now }), null);
 });
+test('older than the saved QP orders → only Bosta is trusted', () => {
+  assert.equal(carrierLine({ ...base, fulfillmentStatus: 'DELIVERED' }, { now, qpFrom: '2026-12-15' }), null);
+  assert.match(carrierLine({ ...base, fulfillmentStatus: 'DELIVERED', trackingNumber: '99' }, { now, qpFrom: '2026-12-15' }), /بوسطة/);
+});

@@ -1,13 +1,14 @@
 // Writes in each Ecwid order's private (staff-only) notes who shipped it:
 // بوسطة (with the tracking number), QP (with the QP order number), or
-// مندوب خاص. Runs every 15 minutes over orders changed in the last 7 days.
+// مندوب خاص. Runs every 15 minutes over orders changed in the last 60 days.
 //
 // How the carrier is decided, in this order:
 //  1. The order has a Bosta tracking number (on the order, a shipment, or the
 //     tracking record) → بوسطة.
 //  2. A QP order on the same phone, placed from 1 day before to 10 days after
 //     the Ecwid order → QP.
-//  3. The order was marked Delivered by hand (not by the Bosta/QP automation),
+//  3. (Only for orders inside the dates the saved QP orders cover.)
+//     The order was marked Delivered by hand (not by the Bosta/QP automation),
 //     or it has been Shipped for 12+ hours with no Bosta number and no QP order
 //     → مندوب خاص.
 // Orders still waiting for a carrier are left for the next run. The note line
@@ -24,7 +25,7 @@ import { phoneKeys, ecwidPhones } from './phones.js';
 const ENABLED = String(process.env.SHIP_NOTES ?? 'true').toLowerCase() !== 'false';
 const FILE = process.env.SHIP_NOTES_FILE || '/var/data/ship_notes.json';
 const EVERY_MS = Number(process.env.SHIP_NOTES_MINUTES || 15) * 60_000;
-const LOOKBACK_DAYS = Number(process.env.SHIP_NOTES_DAYS || 7);
+const LOOKBACK_DAYS = Number(process.env.SHIP_NOTES_DAYS || 60);
 const PRIVATE_AFTER_H = 12;
 export const MARK = '🚚 اتشحن مع:';
 const SHIPPED = new Set(['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'READY_FOR_PICKUP']);
@@ -35,7 +36,7 @@ function load() {
   return { done: {}, lastRunAt: null, lastResult: null };
 }
 function save(s) {
-  const cutoff = Date.now() - 30 * DAY;
+  const cutoff = Date.now() - 90 * DAY;
   for (const [k, v] of Object.entries(s.done)) if (new Date(v.at).getTime() < cutoff) delete s.done[k];
   mkdirSync(dirname(FILE), { recursive: true });
   writeFileSync(FILE, JSON.stringify(s));
@@ -66,13 +67,17 @@ function qpFor(order, qpOrders) {
 }
 
 // Pure: which carrier line to write for one order, or null to wait.
-export function carrierLine(order, { qpOrders = [], auto = () => false, now = Date.now() } = {}) {
+// qpFrom: first day the saved QP orders cover. Older orders can't be checked
+// against QP, so only a Bosta number is trusted for them (no "private" guess).
+export function carrierLine(order, { qpOrders = [], auto = () => false, now = Date.now(), qpFrom = null } = {}) {
   const status = String(order.fulfillmentStatus || '');
   if (!SHIPPED.has(status)) return null;
   const tracking = trackingOf(order);
   if (tracking) return `${MARK} بوسطة · ${tracking}`;
   const q = qpFor(order, qpOrders);
   if (q) return `${MARK} QP · ${q.serial}`;
+  const placed = ts(order, 'create');
+  if (qpFrom && placed && placed < Date.parse(qpFrom + 'T00:00:00Z')) return null;
   if (status === 'DELIVERED' && !auto(String(order.id))) return `${MARK} مندوب خاص`;
   const since = ts(order, 'update');
   if (since && now - since >= PRIVATE_AFTER_H * 3600_000) return `${MARK} مندوب خاص (مفيش رقم بوسطة ولا أوردر QP)`;
@@ -80,16 +85,17 @@ export function carrierLine(order, { qpOrders = [], auto = () => false, now = Da
 }
 
 let running = false;
-export async function runShipNotes({ force = false, dryRun = false } = {}) {
+export async function runShipNotes({ force = false, dryRun = false, days = LOOKBACK_DAYS } = {}) {
   if (!ENABLED) return { skipped: 'disabled' };
   if (running) return { skipped: 'already running' };
   const s = load();
   if (!force && !dryRun && s.lastRunAt && Date.now() - new Date(s.lastRunAt).getTime() < EVERY_MS) return { skipped: 'throttled' };
   running = true;
   try {
-    const from = Math.floor((Date.now() - LOOKBACK_DAYS * DAY) / 1000);
+    const from = Math.floor((Date.now() - days * DAY) / 1000);
     const orders = await searchOrders(from, undefined, 'updated');
     const qpOrders = allQpOrders();
+    const qpFrom = qpOrders.map((q) => String(q.order_date || q.collected || '').slice(0, 10)).filter(Boolean).sort()[0] || null;
     const result = { checked: 0, written: [], waiting: 0, failed: [] };
     for (const o of orders) {
       const id = String(o.id);
@@ -97,7 +103,7 @@ export async function runShipNotes({ force = false, dryRun = false } = {}) {
       const notes = String(o.privateAdminNotes || '');
       if (notes.includes(MARK)) { s.done[id] = { at: new Date().toISOString(), existing: true }; continue; }
       result.checked++;
-      const line = carrierLine(o, { qpOrders, auto: isAuto });
+      const line = carrierLine(o, { qpOrders, auto: isAuto, qpFrom });
       if (!line) { result.waiting++; continue; }
       if (dryRun) { result.written.push({ order: o.orderNumber || id, line }); continue; }
       try {
@@ -114,4 +120,8 @@ export async function runShipNotes({ force = false, dryRun = false } = {}) {
 }
 
 export async function maybeRunShipNotes() { return runShipNotes(); }
-export function shipNotesStatus() { const s = load(); return { enabled: ENABLED, lastRunAt: s.lastRunAt, lastResult: s.lastResult, done: Object.keys(s.done).length }; }
+export function shipNotesStatus() {
+  const s = load();
+  const days = allQpOrders().map((q) => String(q.order_date || q.collected || '').slice(0, 10)).filter(Boolean).sort();
+  return { enabled: ENABLED, days: LOOKBACK_DAYS, qpOrdersFrom: days[0] || null, qpOrdersTo: days[days.length - 1] || null, lastRunAt: s.lastRunAt, lastResult: s.lastResult, done: Object.keys(s.done).length };
+}

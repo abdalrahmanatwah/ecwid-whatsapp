@@ -73,7 +73,7 @@ app.use('/dashboard/sheet-sync', requireAuth, sheetSyncRouter);
 // Are Bosta deliveries marked Delivered on Ecwid? ?days=21, &fix=1 to mark them.
 app.get('/dashboard/ship-notes/status', requireAuth, async (_req, res) => { const m = await import('./ship_notes.js'); res.json(m.shipNotesStatus()); });
 app.get('/dashboard/ship-notes/run', requireAuth, async (req, res) => {
-  try { const m = await import('./ship_notes.js'); res.json(await m.runShipNotes({ force: true, dryRun: req.query.dry === '1' })); }
+  try { const m = await import('./ship_notes.js'); res.json(await m.runShipNotes({ force: true, dryRun: req.query.dry === '1', ...(req.query.days ? { days: Math.min(120, Number(req.query.days)) } : {}) })); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/dashboard/merchant-notify/status', requireAuth, (_req, res) => res.json(merchantNotifyStatus()));
