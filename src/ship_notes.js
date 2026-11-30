@@ -22,7 +22,7 @@ import { isAuto } from './auto_marks.js';
 import { store } from './store.js';
 import { phoneKeys, ecwidPhones } from './phones.js';
 
-const ENABLED = String(process.env.SHIP_NOTES ?? 'true').toLowerCase() !== 'false';
+const ENABLED = String(process.env.SHIP_NOTES ?? 'false').toLowerCase() === 'true'; // OFF: writing a note bumps the order's update time (see ecwid_manual_msgs / private_delivered)
 const FILE = process.env.SHIP_NOTES_FILE || '/var/data/ship_notes.json';
 const EVERY_MS = Number(process.env.SHIP_NOTES_MINUTES || 15) * 60_000;
 const LOOKBACK_DAYS = Number(process.env.SHIP_NOTES_DAYS || 60);
