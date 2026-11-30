@@ -21,8 +21,9 @@ import { allQpOrders } from './qp_orders.js';
 import { isAuto } from './auto_marks.js';
 import { store } from './store.js';
 import { phoneKeys, ecwidPhones } from './phones.js';
+import { recordTouch, rawUpdateMs } from './note_touches.js';
 
-const ENABLED = String(process.env.SHIP_NOTES ?? 'false').toLowerCase() === 'true'; // OFF: writing a note bumps the order's update time (see ecwid_manual_msgs / private_delivered)
+const ENABLED = String(process.env.SHIP_NOTES ?? 'true').toLowerCase() !== 'false';
 const FILE = process.env.SHIP_NOTES_FILE || '/var/data/ship_notes.json';
 const EVERY_MS = Number(process.env.SHIP_NOTES_MINUTES || 15) * 60_000;
 const LOOKBACK_DAYS = Number(process.env.SHIP_NOTES_DAYS || 60);
@@ -84,11 +85,20 @@ export function carrierLine(order, { qpOrders = [], auto = () => false, now = Da
   return null;
 }
 
+// One-time: notes written before the registry existed (30/11/2026) get a touch
+// with "before" = unknown (0), so their bumped update time never counts.
+function backfillTouches(s) {
+  if (s.touchesBackfilled) return;
+  for (const [id, v] of Object.entries(s.done)) if (v.line) recordTouch(id, 0, Date.parse(v.at));
+  s.touchesBackfilled = true;
+}
+
 let running = false;
 export async function runShipNotes({ force = false, dryRun = false, days = LOOKBACK_DAYS } = {}) {
   if (!ENABLED) return { skipped: 'disabled' };
   if (running) return { skipped: 'already running' };
   const s = load();
+  backfillTouches(s);
   if (!force && !dryRun && s.lastRunAt && Date.now() - new Date(s.lastRunAt).getTime() < EVERY_MS) return { skipped: 'throttled' };
   running = true;
   try {
@@ -107,7 +117,9 @@ export async function runShipNotes({ force = false, dryRun = false, days = LOOKB
       if (!line) { result.waiting++; continue; }
       if (dryRun) { result.written.push({ order: o.orderNumber || id, line }); continue; }
       try {
+        const prev = rawUpdateMs(o);
         await updateOrder(id, { privateAdminNotes: notes ? `${notes}\n${line}` : line });
+        recordTouch(id, prev); // so other steps don't read this note as a new event
         s.done[id] = { at: new Date().toISOString(), line };
         result.written.push({ order: o.orderNumber || id, line });
       } catch (e) {
