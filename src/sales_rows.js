@@ -318,7 +318,8 @@ function reviewOrSale(n, priceTable) {
 // An Ecwid order delivered by a private courier (no carrier record): the
 // order's items become the description, its total the amount collected.
 // `fee` is what the courier charged (0 if not given).
-export function privateSale(order, priceTable, date, fee = 0) {
+// An Ecwid order's items as one description line (shoes + sizes, insoles count).
+export function ecwidDescription(order) {
   const items = Array.isArray(order.items) ? order.items : [];
   const parts = [];
   let insoles = 0;
@@ -328,7 +329,11 @@ export function privateSale(order, priceTable, date, fee = 0) {
     if (INSOLE.test(it.name || '') && !shoeItems(it.name || '').length) { insoles += qty; continue; }
     for (let i = 0; i < qty; i++) parts.push(`${it.name}${opts ? ' Size: ' + opts : ''}`);
   }
-  const description = parts.join(' + ') + (insoles ? ` // ${insoles} Comfort Foam Insoles` : '');
+  return parts.join(' + ') + (insoles ? ` // ${insoles} Comfort Foam Insoles` : '');
+}
+
+export function privateSale(order, priceTable, date, fee = 0) {
+  const description = ecwidDescription(order);
   const n = {
     id: `ecwid:${order.orderNumber || order.vendorOrderNumber || order.id}`,
     carrier: 'private', description, amount: Number(order.total) || 0, fee: Number(fee) || 0, note: '', deliveredDate: date,

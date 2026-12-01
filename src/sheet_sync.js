@@ -31,6 +31,7 @@ import { manualPrivateSales } from './private_delivered.js';
 import {
   normalizeBosta, normalizeQp, classify, privateSale, saleRowValues, reviewRowValues, monthKey, bostaFee, bostaCustomerPaid, returnCost,
 } from './sales_rows.js';
+import { ecwidDescription } from './sales_rows.js';
 import { PURCHASES_TAB, FIRST_ROW as P_FIRST, parseDate, serialToDate, allocate, rowFormulas, speed, SPEED_HEADERS, cashCycles, adjustUnits, staleStock, staleMessage, CYCLES_TAB, CYCLE_MONTHS, CYCLE_HEADERS } from './purchases.js';
 
 const SHEET_ID = process.env.SALES_SHEET_ID || '';
@@ -94,6 +95,33 @@ async function bostaFromEcwid(processed) {
 // recently; a stopped scraper would otherwise drive the counts to zero.
 const QP_FRESH_HOURS = Number(process.env.SHEET_SYNC_QP_FRESH_HOURS || 3);
 
+// Bosta writes "collected 0" when the customer paid online (InstaPay / wallet
+// / card). For a delivered Bosta shipment with 0 collected, take the price and
+// items from the Ecwid order that carries the same tracking number, so it goes
+// straight in as a sale instead of waiting in review.
+async function fillOnlinePaid(orders, state) {
+  const zero = orders.filter((n) => n.carrier === 'bosta' && n.amount <= 0 && n.type === 'SEND' && /delivered/i.test(n.state || '') && !state.processed[n.id]);
+  if (!zero.length || !process.env.ECWID_STORE_ID) return;
+  let ecwid = [];
+  try {
+    const { searchOrders } = await import('./ecwid.js');
+    ecwid = await searchOrders(Math.floor((Date.now() - 60 * 86_400_000) / 1000), null, 'created');
+  } catch (e) { console.warn('[sheet] Ecwid lookup for online-paid Bosta orders failed:', e.message); return; }
+  const byTracking = new Map();
+  for (const o of ecwid) {
+    const ts = [o.trackingNumber, ...(o.shipments || []).map((sh) => sh?.trackingNumber || sh?.tracking_number)].map((t) => String(t || '').trim()).filter(Boolean);
+    for (const t of ts) byTracking.set(t, o);
+  }
+  for (const n of zero) {
+    const o = byTracking.get(String(n.tracking));
+    if (!o || !(Number(o.total) > 0)) continue;
+    n.amount = Number(o.total);
+    const desc = ecwidDescription(o);
+    if (desc) n.description = desc;
+    n.paidOnline = o.orderNumber || o.id;
+  }
+}
+
 async function gatherOrders(state) {
   const qpRaw = allQpOrders();
   const qpLastSeen = qpRaw.reduce((m, o) => (o.last_seen_at && o.last_seen_at > m ? o.last_seen_at : m), '');
@@ -121,6 +149,7 @@ async function gatherOrders(state) {
       bostaSource = 'ecwid-tracked';
     }
     for (const d of raws) if (d?.trackingNumber) orders.push(normalizeBosta(d));
+    await fillOnlinePaid(orders, state);
   }
   return { orders, bostaSource, bostaComplete, qpFresh, qpLastSeen };
 }
@@ -647,6 +676,7 @@ export async function runSheetSync({ force = false, dryRun = DRY_RUN } = {}) {
     const startMonth = monthKey(START);
     for (const n of orders) {
       const c = classify(n, priceTable);
+      if (n.paidOnline && c.action === 'sale') c.note = [`مدفوع أونلاين · السعر من Ecwid #${n.paidOnline}`, c.note].filter(Boolean).join(' · ');
       tally[`${n.carrier}:${c.action}`] = (tally[`${n.carrier}:${c.action}`] || 0) + 1;
       if (n.deliveredDate) latestDelivered.push({ id: n.id, delivered: n.deliveredDate, action: c.action, amount: n.amount });
       if (c.action === 'return') {
