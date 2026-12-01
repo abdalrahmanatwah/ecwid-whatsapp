@@ -214,6 +214,16 @@ async function createMonthTab(tabs, key) {
   ]);
   const sheetId = res.replies[0].duplicateSheet.properties.sheetId;
 
+  // The copy must start with the standard block (title, legend, key, headers on
+  // rows 1–4, empty row 5). If the source has extra rows above its headers,
+  // drop them first so nothing below lands on the wrong row.
+  const top = await sheets.getValues(SHEET_ID, `${q(name)}!A1:A12`);
+  const headerRow = top.findIndex((r) => String(r?.[0] || '').trim() === 'التاريخ') + 1;
+  if (headerRow > 4) {
+    await sheets.batchUpdate(SHEET_ID, [{ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: 0, endIndex: headerRow - 4 } } }]);
+    layoutCache?.delete(name);
+  }
+
   const layout = await readLayout(name);
   const requests = [];
   // Keep one empty data row so the open-ended total formulas keep a range.
@@ -236,6 +246,16 @@ async function createMonthTab(tabs, key) {
   await sheets.updateValues(SHEET_ID, `${q(name)}!A${FIRST_DATA_ROW}:Q${FIRST_DATA_ROW}`, [Array(17).fill('')]);
   await sheets.updateValues(SHEET_ID, `${q(name)}!A1`, [[`${MONTHS_AR[m - 1]} ${y} — الشوزات المباعة وسعر البيع بعد خصم الشحن`]]);
   await sheets.updateValues(SHEET_ID, `${q(name)}!A3`, [[`'${key}`]]);
+  // Open-ended totals start at the empty row 5, so they survive the data rows
+  // being removed (the source's own references may have pointed at a deleted row).
+  const T = after.total;
+  const sumCols = ['E', 'F', 'G', 'H', 'I', 'J', null, 'L', 'M', 'N', 'O', 'P'];
+  await sheets.updateValues(SHEET_ID, `${q(name)}!E${T}:P${T}`, [sumCols.map((c) => (c ? `=SUM(${c}$${FIRST_DATA_ROW}:INDEX(${c}:${c},ROW()-1))` : ''))]);
+  const colC = await sheets.getValues(SHEET_ID, `${q(name)}!C${T}:C${T + 40}`);
+  const rowOf = (re) => { const i = colC.findIndex((r) => re.test(String(r?.[0] || ''))); return i === -1 ? null : T + i; };
+  const range = `C$${FIRST_DATA_ROW}:INDEX(C:C,ROW(C${T})-1)`;
+  const fixes = [[rowOf(/^عدد الأوردرات/), `=COUNTA(${range})`], [rowOf(/Roger/i), `=COUNTIF(${range},"*roger*")`], [rowOf(/Nike Court/i), `=COUNTIF(${range},"*nike court*")`]];
+  for (const [r, f] of fixes) if (r) await sheets.updateValues(SHEET_ID, `${q(name)}!F${r}`, [[f]]);
   if (after.ads) await sheets.updateValues(SHEET_ID, `${q(name)}!C${after.ads}:F${after.ads}`, [['مصاريف الإعلانات (اكتبها هنا)', null, null, 0]]);
   if (after.returns) await sheets.updateValues(SHEET_ID, `${q(name)}!F${after.returns}`, [[returnsFormula(key)]]);
   if (after.returnsCost) await sheets.updateValues(SHEET_ID, `${q(name)}!F${after.returnsCost}`, [[returnsCostFormula(key)]]);
