@@ -97,9 +97,9 @@ function render(d) {
   const cur = d.months[0];
   const cards = h('section', { class: 'cards' }, P.map((p, i) => h('div', { class: 'card' + (i ? ' p2' : '') },
     h('div', { class: 'who' }, h('span', {}, p.name), h('span', { class: 'pct num' }, p.pct)),
-    h('div', { class: 'lbl' }, 'الإجمالي من بداية الحساب'),
-    h('div', { class: 'val' }, money(d.total ? d.total[i] : '-')),
-    cur ? h('div', { class: 'now' }, cur.month + ': ', money(cur.shares[i])) : null)));
+    h('div', { class: 'lbl' }, cur ? 'حساب ' + cur.month + ' (لسه بيتحسب)' : 'الشهر الحالي'),
+    h('div', { class: 'val' }, money(cur ? cur.shares[i] : '-')),
+    h('div', { class: 'now' }, 'الإجمالي من بداية الحساب: ', money(d.total ? d.total[i] : '-')))));
   const table = h('table', {},
     h('thead', {}, h('tr', {}, h('th', {}, 'الشهر'), P.map((p) => h('th', { class: 'n' }, p.name + ' (' + p.pct + ')')))),
     h('tbody', {}, d.months.map((m, j) => h('tr', {},
