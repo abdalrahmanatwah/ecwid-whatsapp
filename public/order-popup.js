@@ -34,7 +34,7 @@
     '.k4p-title{font-size:22px;line-height:1.4;font-weight:700;color:#111;margin:22px 14px 10px}',
     '.k4p-body{font-size:15px;line-height:1.75;color:#6b7280;margin:0 18px 22px}',
     '.k4p-btn{display:block;width:calc(100% - 36px);margin:0 18px;border:0;border-radius:12px;background:' + TEAL + ';color:#fff;font-size:17px;font-weight:600;padding:14px;cursor:pointer;font-family:inherit}',
-    '.k4p-btn:hover{filter:brightness(.95)}',
+    '.k4p-btn:hover{filter:brightness(.95)}','.k4p-btn:focus{outline:none}.k4p-btn:focus-visible{outline:2px solid #2b6f7a;outline-offset:2px}',
     '@keyframes k4pfade{from{opacity:0}to{opacity:1}}@keyframes k4pup{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}',
     '@media (max-width:480px){.k4p-title{font-size:19px}.k4p-body{font-size:14px}}',
   ].join('\n');
@@ -63,7 +63,6 @@
     btn.addEventListener('click', close);
     back.addEventListener('click', function (e) { if (e.target === back) close(); });
     document.body.appendChild(back);
-    btn.focus();
   }
 
   function hook() {
