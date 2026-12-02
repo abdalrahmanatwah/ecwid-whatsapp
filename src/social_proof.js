@@ -123,9 +123,12 @@ socialProofRouter.get('/widget.js', cors, (req, res) => {
   const allProducts = fs.readFileSync(path.join(__dirname, '..', 'public', 'all-products.js'), 'utf8').replace("'__GATE__'", JSON.stringify(allGate));
   const theme = String(process.env.STORE_THEME || 'normal') === 'black-friday'
     ? fs.readFileSync(path.join(__dirname, '..', 'public', 'theme-black-friday.js'), 'utf8').replace("'__GATE__'", JSON.stringify(themeGate)) : '';
+  // Notice on the order "thank you" page (rain delay). ORDER_POPUP=off hides it.
+  const orderPopup = String(process.env.ORDER_POPUP || 'on').toLowerCase() === 'off'
+    ? '' : fs.readFileSync(path.join(__dirname, '..', 'public', 'order-popup.js'), 'utf8').replace("'__GATE__'", "''");
   res.type('application/javascript');
   res.set('Cache-Control', 'public, max-age=300');
-  res.send(src + '\n' + wa + '\n' + party + '\n' + header + '\n' + trust + '\n' + allProducts + '\n' + theme);
+  res.send(src + '\n' + wa + '\n' + party + '\n' + header + '\n' + trust + '\n' + allProducts + '\n' + theme + '\n' + orderPopup);
 });
 
 socialProofRouter.get('/products.json', cors, async (_req, res) => {
