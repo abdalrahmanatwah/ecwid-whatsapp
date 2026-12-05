@@ -38,6 +38,6 @@ export function ownerMessage(r) {
   } else {
     lines.push('⚠️ رقم الأوردر مش موجود على Ecwid — راجعه مع العميل');
   }
-  lines.push(`العميل وافق على خصم مصاريف الاسترجاع ${RETURN_FEE} ج.`);
+  lines.push(`العميل وافق على خصم ${RETURN_FEE} ج مصاريف الشحن.`);
   return lines.join('\n');
 }

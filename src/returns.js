@@ -121,8 +121,8 @@ button:disabled{opacity:.4;cursor:not-allowed}
       <div class="f" data-k="address"><label for="address">العنوان بالتفصيل</label><textarea id="address" autocomplete="street-address" required></textarea><div class="err">اكتب العنوان بالتفصيل</div></div>
       <div class="f" data-k="order"><label for="order">رقم الأوردر</label><input id="order" inputmode="numeric" placeholder="#123456789" required><div class="err">اكتب رقم الأوردر</div></div>
       <input class="hp" id="website" tabindex="-1" autocomplete="off">
-      <div class="fee">⚠️ مصاريف الاسترجاع <b>350 جنيه</b><br>هيتم خصمها من حساب الأوردر بتاعك.</div>
-      <label class="agree"><input type="checkbox" id="agree"> موافق على خصم مصاريف الاسترجاع 350 جنيه من حساب الأوردر</label>
+      <div class="fee">⚠️ مصاريف الاسترجاع <b>350 جنيه</b> (مصاريف الشحن)<br>هيتم خصمها من حساب الأوردر بتاعك.</div>
+      <label class="agree"><input type="checkbox" id="agree"> موافق على خصم 350 جنيه مصاريف الشحن من حساب الأوردر</label>
       <button id="go" type="submit" disabled>تأكيد الاسترجاع</button>
       <div class="msg" id="msg"></div>
     </form>
@@ -147,7 +147,7 @@ $('#f').addEventListener('submit', async (e) => {
     const r = await fetch(location.pathname.replace(/\/$/, '') + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, agree: true, website: $('#website').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) throw new Error(r.status === 429 ? 'many' : 'x');
-    $('#box').innerHTML = '<div class="done"><div class="ok">✅</div><h2>تم استلام طلب الاسترجاع</h2><p>هنتواصل معاك على واتساب قريب لترتيب استلام الأوردر.<br>مصاريف الاسترجاع 350 جنيه هتتخصم من حساب الأوردر.</p></div>';
+    $('#box').innerHTML = '<div class="done"><div class="ok">✅</div><h2>تم استلام طلب الاسترجاع</h2><p>هنتواصل معاك على واتساب قريب لترتيب استلام الأوردر.<br>مصاريف الاسترجاع 350 جنيه (مصاريف الشحن) هتتخصم من حساب الأوردر.</p></div>';
   } catch (err) {
     $('#msg').textContent = err.message === 'many' ? 'اتبعت طلبات كتير — جرّب تاني بعد شوية.' : 'حصلت مشكلة في الإرسال، جرّب تاني.';
     $('#msg').style.display = 'block'; go.disabled = false; go.textContent = 'تأكيد الاسترجاع';
