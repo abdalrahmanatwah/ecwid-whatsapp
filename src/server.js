@@ -20,6 +20,7 @@ import { qpEcwidRouter } from './qp_ecwid.js';
 import { moneyWebhookRouter, moneyDashboardRouter } from './money.js';
 import { moneyData, MONEY_HTML } from './money_page.js';
 import { checkBostaEcwid } from './bosta_ecwid_check.js';
+import { returnsRouter, returnsDashboardRouter } from './returns.js';
 import { salesPageRouter, pageUrl, extraLinks, createExtraLink, revokeExtraLink, ensureExtraLink } from './sales_page.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,10 @@ app.use('/s', salesPageRouter);
 
 // Personal money log: bank / Vodafone Cash SMS forwarded from the owner's phone (token-protected).
 app.use('/webhooks/money', moneyWebhookRouter);
+
+// Return request form for customers (public); requests listed at /dashboard/returns.
+app.use('/return', returnsRouter);
+app.use('/dashboard/returns', requireAuth, returnsDashboardRouter);
 
 // Social proof: customer photos under the product gallery (widget.js + photos.json public; /admin gated).
 app.use('/social-proof', socialProofRouter);
