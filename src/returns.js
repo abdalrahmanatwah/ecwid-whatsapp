@@ -45,7 +45,16 @@ export const returnsRouter = express.Router();
 
 returnsRouter.get('/', (_req, res) => res.type('html').send(RETURN_HTML));
 
-returnsRouter.post('/submit', express.json({ limit: '20kb' }), async (req, res) => {
+// The form also runs on the store domain (499k.org/#return), so allow cross-origin posts.
+function cors(req, res, next) {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+}
+returnsRouter.options('/submit', cors);
+returnsRouter.post('/submit', cors, express.json({ limit: '20kb' }), async (req, res) => {
   const ip = String(req.headers['x-forwarded-for'] || req.ip || '').split(',')[0].trim();
   if (limited(ip)) return res.status(429).json({ ok: false, error: 'too_many' });
   if (req.body?.website) return res.json({ ok: true }); // honeypot
