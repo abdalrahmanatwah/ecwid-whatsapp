@@ -10,7 +10,7 @@
   function wanted() { return /^#\/?track\b/i.test(location.hash) || /[?&]track\b/i.test(location.search); }
 
   var CSS = [
-    '#k4t{position:fixed;inset:0;z-index:2147483000;background:#f5f5f5;overflow-y:auto;direction:rtl;font-family:Cairo,system-ui,sans-serif;color:#111}',
+    '#k4t{position:fixed;inset:0;z-index:2147483000;background:#f5f5f5;overflow-y:auto;overflow-x:hidden;direction:rtl;font-family:Cairo,system-ui,sans-serif;color:#111}',
     '#k4t *{box-sizing:border-box;font-family:inherit}',
     '#k4t .t-wrap{max-width:560px;margin:0 auto;padding:22px 16px 60px}',
     '#k4t .t-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}',
