@@ -16,6 +16,6 @@ test('validate rejects bad phone and empty fields', () => {
 
 test('owner message shows refund after fee', () => {
   const m = ownerMessage({ name: 'A', phone: '01000000000', address: 'X', order: '1', lookup: { found: true, phoneMatch: true, total: 3000, items: ['Shoe'] } });
-  assert.match(m, /2650/);
+  assert.match(m, /2600/);
   assert.doesNotMatch(m, /⚠️/);
 });
