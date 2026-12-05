@@ -94,6 +94,7 @@ label:first-child{margin-top:0}
 input,textarea{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid #ddd;border-radius:12px;background:#fafafa;color:#111}
 input:focus,textarea:focus{outline:none;border-color:#111;background:#fff}
 textarea{min-height:84px;resize:vertical}
+#phone,#order{direction:ltr;text-align:right}
 .err{color:#e03131;font-size:13px;margin-top:4px;display:none}
 .bad .err{display:block}.bad input,.bad textarea{border-color:#e03131}
 .fee{margin:20px 0 4px;padding:16px;border-radius:14px;background:#fff4e6;border:1.5px solid #ffc078;font-size:16px;line-height:1.7}
@@ -130,6 +131,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 <script>
 const $ = (s) => document.querySelector(s);
 const go = $('#go');
+['phone', 'order'].forEach((id) => { const el = $('#' + id); el.addEventListener('input', () => { let v = toAscii(el.value).replace(/\D/g, ''); if (id === 'phone') { if (v.startsWith('20') && v.length === 12) v = v.slice(1); v = v.slice(0, 11); } if (el.value !== v) el.value = v; }); });
 const toAscii = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660);
 function check() {
   const v = { name: $('#name').value.trim(), phone: toAscii($('#phone').value).replace(/\D/g, ''), address: $('#address').value.trim(), order: toAscii($('#order').value).replace(/\D/g, '') };
