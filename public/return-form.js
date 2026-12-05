@@ -24,6 +24,7 @@
     '#k4r .k4r-card{background:#fff;border-radius:18px;padding:22px 18px;box-shadow:0 2px 14px rgba(0,0,0,.06)}',
     '#k4r label{display:block;font-weight:700;font-size:15px;margin:14px 0 6px;text-align:right}',
     '#k4r input,#k4r textarea{width:100%;font-size:16px;padding:12px 14px;border:1.5px solid #ddd;border-radius:12px;background:#fafafa;color:#111;text-align:right;margin:0}',
+    '#k4r #k4r-phone,#k4r #k4r-order{direction:ltr;text-align:right;letter-spacing:.5px}',
     '#k4r input:focus,#k4r textarea:focus{outline:none;border-color:#111;background:#fff}',
     '#k4r textarea{min-height:84px;resize:vertical}',
     '#k4r .k4r-err{color:#e03131;font-size:13px;margin-top:4px;display:none}',
@@ -79,6 +80,15 @@
     document.documentElement.classList.add('k4r-open');
     root.querySelector('.k4r-x').onclick = close;
     var go = q('k4r-go');
+    // Pasted numbers often carry spaces/dashes/+20/# — keep digits only so they read right.
+    ['k4r-phone', 'k4r-order'].forEach(function (id) {
+      var el = q(id);
+      el.addEventListener('input', function () {
+        var v = toAscii(el.value).replace(/\D/g, '');
+        if (id === 'k4r-phone') { if (v.indexOf('20') === 0 && v.length === 12) v = v.slice(1); v = v.slice(0, 11); }
+        if (el.value !== v) el.value = v;
+      });
+    });
     q('k4r-f').onsubmit = function (e) {
       e.preventDefault();
       var v = { name: q('k4r-name').value.trim(), phone: toAscii(q('k4r-phone').value).replace(/\D/g, ''),
