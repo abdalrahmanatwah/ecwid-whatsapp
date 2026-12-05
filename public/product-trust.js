@@ -24,10 +24,10 @@
   // logo once the official file is there; until then, its name.
   // Optional 3rd item: the brand's published mark (Wikimedia copies of the files from
   // Visa's / Mastercard's brand centers) — used until a file is added to public/pay/.
-  var PAY = [['كاش عند الاستلام', 'cod'], ['فودافون كاش', 'vodafone-cash'], ['InstaPay', 'instapay'],
+  var PAY = [['كاش عند الاستلام', 'cod'], ['InstaPay', 'instapay'],
     ['Visa', 'visa', 'https://upload.wikimedia.org/wikipedia/commons/5/5c/Visa_Inc._logo_(2021%E2%80%93present).svg'],
     ['Mastercard', 'mastercard', 'https://upload.wikimedia.org/wikipedia/commons/a/a4/Mastercard_2019_logo.svg'],
-    ['ميزة', 'meeza'], ['valU', 'valu'], ['تقسيط مع أي بنك', 'installments']];
+    ['valU', 'valu']];
   // Which "how to pay" guide each method opens (pages from valu-guide.js: #cash, #instapay, #visa, #valu).
   var GUIDE = { cod: 'cash', instapay: 'instapay', visa: 'visa', mastercard: 'visa', meeza: 'visa', installments: 'visa', valu: 'valu' };
   var BASE = 'https://ecwid-whatsapp.onrender.com';
