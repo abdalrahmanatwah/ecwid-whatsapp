@@ -83,7 +83,7 @@ export const RETURN_HTML = String.raw`<!doctype html>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;background:#f5f5f5;color:#111;font-family:Cairo,system-ui,sans-serif}
+html,body{margin:0;overflow-x:hidden;background:#f5f5f5;color:#111;font-family:Cairo,system-ui,sans-serif}
 .wrap{max-width:520px;margin:0 auto;padding:28px 16px 60px}
 .logo{font-size:30px;font-weight:800;text-align:center;letter-spacing:-.5px}
 .logo span{color:#e03131}
@@ -106,7 +106,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .done .ok{font-size:54px}
 .done h2{margin:6px 0}
 .done p{color:#555;line-height:1.8}
-.hp{position:absolute;left:-9999px}
+.hp{position:absolute;top:0;right:0;width:1px!important;height:1px;padding:0!important;border:0!important;opacity:0;pointer-events:none}
 .msg{color:#e03131;text-align:center;margin-top:12px;display:none}
 </style>
 </head>
