@@ -17,7 +17,7 @@
     ['shield', 'ضمان الجودة'],
     ['swap', 'استبدال 14 يوم'],
     ['cash', 'الدفع عند الاستلام'],
-    ['calendar', 'تقسيط لحد 6 شهور'],
+    ['calendar', 'تقسيط لحد 60 شهر'],
   ];
   var PAY_TITLE = 'ادفع بأمان عن طريق';
   // [label, logo file name in public/pay/ without extension]. A method shows its
