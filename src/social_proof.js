@@ -126,9 +126,11 @@ socialProofRouter.get('/widget.js', cors, (req, res) => {
   // Notice on the order "thank you" page (rain delay). ORDER_POPUP=off hides it.
   const orderPopup = String(process.env.ORDER_POPUP || 'on').toLowerCase() === 'off'
     ? '' : fs.readFileSync(path.join(__dirname, '..', 'public', 'order-popup.js'), 'utf8').replace("'__GATE__'", "''");
+  // Return request form, opened with 499k.org/#return.
+  const returnForm = fs.readFileSync(path.join(__dirname, '..', 'public', 'return-form.js'), 'utf8');
   res.type('application/javascript');
   res.set('Cache-Control', 'public, max-age=300');
-  res.send(src + '\n' + wa + '\n' + party + '\n' + header + '\n' + trust + '\n' + allProducts + '\n' + theme + '\n' + orderPopup);
+  res.send(src + '\n' + wa + '\n' + party + '\n' + header + '\n' + trust + '\n' + allProducts + '\n' + theme + '\n' + orderPopup + '\n' + returnForm);
 });
 
 socialProofRouter.get('/products.json', cors, async (_req, res) => {
