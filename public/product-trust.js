@@ -79,8 +79,8 @@
       R + '.pay{padding-top:8px}' +
       R + '.pt{display:flex;align-items:center;gap:12px;color:' + MUTED + ';font-size:12.5px;font-weight:500}' +
       R + '.pt:before,' + R + '.pt:after{content:"";flex:1;height:1px;background:' + LINE + '}' +
-      R + '.pm{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}' +
-      R + '.pm span{display:inline-block;border:1px solid ' + LINE + ';border-radius:3px;padding:5px 11px;font-size:12.5px;font-weight:500;color:#3a3a3a;white-space:nowrap;background:#fff}' +
+      R + '.pm{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;margin-top:12px}' +
+      R + '.pm span{display:inline-block;border:0;border-radius:3px;padding:5px 4px;font-size:12.5px;font-weight:500;color:#3a3a3a;white-space:nowrap;background:#fff}' +
       // Narrow product column (the theme's sidebar is ~300px): icon above the label.
       R + '.pm span.lg{padding:4px 8px;display:inline-flex;align-items:center;height:32px}' +
       R + '.pm span.lg img{display:block;height:20px;width:auto;max-width:64px;object-fit:contain}' +
