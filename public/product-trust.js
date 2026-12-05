@@ -28,6 +28,8 @@
     ['Visa', 'visa', 'https://upload.wikimedia.org/wikipedia/commons/5/5c/Visa_Inc._logo_(2021%E2%80%93present).svg'],
     ['Mastercard', 'mastercard', 'https://upload.wikimedia.org/wikipedia/commons/a/a4/Mastercard_2019_logo.svg'],
     ['ميزة', 'meeza'], ['valU', 'valu'], ['تقسيط مع أي بنك', 'installments']];
+  // Which "how to pay" guide each method opens (pages from valu-guide.js: #cash, #instapay, #visa, #valu).
+  var GUIDE = { cod: 'cash', instapay: 'instapay', visa: 'visa', mastercard: 'visa', meeza: 'visa', installments: 'visa', valu: 'valu' };
   var BASE = 'https://ecwid-whatsapp.onrender.com';
   // ---------------------------------------------------------------------------
 
@@ -82,6 +84,8 @@
       R + '.pm{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 14px;margin-top:12px}' +
       R + '.pm span{display:inline-block;border:0;border-radius:3px;padding:5px 4px;font-size:12.5px;font-weight:500;color:#3a3a3a;white-space:nowrap;background:#fff}' +
       // Narrow product column (the theme's sidebar is ~300px): icon above the label.
+      R + '.pm span.go{cursor:pointer;transition:transform .15s}' + R + '.pm span.go:hover{transform:translateY(-2px)}' +
+      R + '.ph{display:block;text-align:center;margin-top:12px;font-size:13.5px;font-weight:700;color:' + INK + ';text-decoration:underline;text-underline-offset:3px}' +
       R + '.pm span.lg{padding:4px 8px;display:inline-flex;align-items:center;height:32px}' +
       R + '.pm span.lg img{display:block;height:20px;width:auto;max-width:64px;object-fit:contain}' +
       R + '.pm span.lg[data-logo=instapay] img,' + R + '.pm span.lg[data-logo=cod] img{height:28px}' +
@@ -100,7 +104,16 @@
       }).join('') + '</div>' +
       '<div class="bd">' + BADGES.map(function (b) { return '<div>' + icon(b[0], 20) + '<span>' + esc(b[1]) + '</span></div>'; }).join('') + '</div>' +
       '<div class="pay"><div class="pt">' + esc(PAY_TITLE) + '</div>' +
-      '<div class="pm">' + PAY.map(function (p) { return '<span data-logo="' + p[1] + '"' + (p[2] ? ' data-src="' + esc(p[2]) + '"' : '') + '>' + esc(p[0]) + '</span>'; }).join('') + '</div></div>';
+      '<div class="pm">' + PAY.map(function (p) { return '<span data-logo="' + p[1] + '"' + (p[2] ? ' data-src="' + esc(p[2]) + '"' : '') + '>' + esc(p[0]) + '</span>'; }).join('') + '</div>' +
+      '<a class="ph" href="#cash">إزاي تدفع؟ اعرف خطوات كل طريقة ←</a></div>';
+    // Tap a method → its step-by-step page.
+    el.querySelectorAll('.pm span[data-logo]').forEach(function (sp) {
+      var g = GUIDE[sp.getAttribute('data-logo')];
+      if (!g) return;
+      sp.classList.add('go'); sp.setAttribute('role', 'link'); sp.setAttribute('tabindex', '0');
+      sp.addEventListener('click', function () { location.hash = g; });
+      sp.addEventListener('keydown', function (e) { if (e.key === 'Enter') location.hash = g; });
+    });
     swapLogos(el);
     return el;
   }
