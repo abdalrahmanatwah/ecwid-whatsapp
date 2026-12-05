@@ -21,6 +21,7 @@ import { moneyWebhookRouter, moneyDashboardRouter } from './money.js';
 import { moneyData, MONEY_HTML } from './money_page.js';
 import { checkBostaEcwid } from './bosta_ecwid_check.js';
 import { returnsRouter, returnsDashboardRouter } from './returns.js';
+import { trackRouter } from './track.js';
 import { salesPageRouter, pageUrl, extraLinks, createExtraLink, revokeExtraLink, ensureExtraLink } from './sales_page.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,8 @@ app.use('/webhooks/money', moneyWebhookRouter);
 
 // Return request form for customers (public); requests listed at /dashboard/returns.
 app.use('/return', returnsRouter);
+// Track-your-order lookup by phone for 499k.org/#track (public, rate-limited).
+app.use('/track', trackRouter);
 app.use('/dashboard/returns', requireAuth, returnsDashboardRouter);
 
 // Social proof: customer photos under the product gallery (widget.js + photos.json public; /admin gated).
