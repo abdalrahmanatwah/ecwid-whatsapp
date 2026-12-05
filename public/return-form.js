@@ -53,8 +53,8 @@
     + field('address', 'العنوان بالتفصيل', '<textarea id="k4r-address" autocomplete="street-address"></textarea>', 'اكتب العنوان بالتفصيل')
     + field('order', 'رقم الأوردر', '<input id="k4r-order" inputmode="numeric" placeholder="#123456789">', 'اكتب رقم الأوردر')
     + '<input class="k4r-hp" id="k4r-website" tabindex="-1" autocomplete="off">'
-    + '<div class="k4r-fee">⚠️ مصاريف الاسترجاع <b>' + FEE + ' جنيه</b><br>هيتم خصمها من حساب الأوردر بتاعك.</div>'
-    + '<label class="k4r-agree"><input type="checkbox" id="k4r-agree"> موافق على خصم مصاريف الاسترجاع ' + FEE + ' جنيه من حساب الأوردر</label>'
+    + '<div class="k4r-fee">⚠️ مصاريف الاسترجاع <b>' + FEE + ' جنيه</b> (مصاريف الشحن)<br>هيتم خصمها من حساب الأوردر بتاعك.</div>'
+    + '<label class="k4r-agree"><input type="checkbox" id="k4r-agree"> موافق على خصم ' + FEE + ' جنيه مصاريف الشحن من حساب الأوردر</label>'
     + '<button class="k4r-go" id="k4r-go" type="submit" disabled>تأكيد الاسترجاع</button>'
     + '<div class="k4r-msg" id="k4r-msg"></div></form>';
 
@@ -95,7 +95,7 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(r.status === 429 ? 'many' : 'x'); }); })
         .then(function () {
           q('k4r-box').innerHTML = '<div class="k4r-done"><div class="k4r-ok">✅</div><h2>تم استلام طلب الاسترجاع</h2>'
-            + '<p>هنتواصل معاك على واتساب قريب لترتيب استلام الأوردر.<br>مصاريف الاسترجاع ' + FEE + ' جنيه هتتخصم من حساب الأوردر.</p>'
+            + '<p>هنتواصل معاك على واتساب قريب لترتيب استلام الأوردر.<br>مصاريف الاسترجاع ' + FEE + ' جنيه (مصاريف الشحن) هتتخصم من حساب الأوردر.</p>'
             + '<button class="k4r-back" type="button">رجوع للمتجر</button></div>';
           root.querySelector('.k4r-back').onclick = close;
         })
