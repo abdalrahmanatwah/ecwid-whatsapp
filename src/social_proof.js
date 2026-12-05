@@ -127,7 +127,8 @@ socialProofRouter.get('/widget.js', cors, (req, res) => {
   const orderPopup = String(process.env.ORDER_POPUP || 'on').toLowerCase() === 'off'
     ? '' : fs.readFileSync(path.join(__dirname, '..', 'public', 'order-popup.js'), 'utf8').replace("'__GATE__'", "''");
   // Return request form, opened with 499k.org/#return.
-  const returnForm = fs.readFileSync(path.join(__dirname, '..', 'public', 'return-form.js'), 'utf8');
+  const returnForm = fs.readFileSync(path.join(__dirname, '..', 'public', 'return-form.js'), 'utf8')
+    + '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'track-form.js'), 'utf8'); // + track your order (#track)
   res.type('application/javascript');
   res.set('Cache-Control', 'public, max-age=300');
   res.send(src + '\n' + wa + '\n' + party + '\n' + header + '\n' + trust + '\n' + allProducts + '\n' + theme + '\n' + orderPopup + '\n' + returnForm);
