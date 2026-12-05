@@ -122,16 +122,14 @@ button:disabled{opacity:.4;cursor:not-allowed}
       <div class="f" data-k="order"><label for="order">رقم الأوردر</label><input id="order" inputmode="numeric" placeholder="#123456789" required><div class="err">اكتب رقم الأوردر</div></div>
       <input class="hp" id="website" tabindex="-1" autocomplete="off">
       <div class="fee">⚠️ مصاريف الاسترجاع <b>350 جنيه</b> (مصاريف الشحن)<br>هيتم خصمها من حساب الأوردر بتاعك.</div>
-      <label class="agree"><input type="checkbox" id="agree"> موافق على خصم 350 جنيه مصاريف الشحن من حساب الأوردر</label>
-      <button id="go" type="submit" disabled>تأكيد الاسترجاع</button>
+      <button id="go" type="submit">تأكيد الاسترجاع</button>
       <div class="msg" id="msg"></div>
     </form>
   </div>
 </div>
 <script>
 const $ = (s) => document.querySelector(s);
-const agree = $('#agree'), go = $('#go');
-agree.addEventListener('change', () => { go.disabled = !agree.checked; });
+const go = $('#go');
 const toAscii = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660);
 function check() {
   const v = { name: $('#name').value.trim(), phone: toAscii($('#phone').value).replace(/\D/g, ''), address: $('#address').value.trim(), order: toAscii($('#order').value).replace(/\D/g, '') };
@@ -141,7 +139,7 @@ function check() {
 }
 $('#f').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const v = check(); if (!v || !agree.checked) return;
+  const v = check(); if (!v) return;
   go.disabled = true; go.textContent = 'جاري الإرسال…'; $('#msg').style.display = 'none';
   try {
     const r = await fetch(location.pathname.replace(/\/$/, '') + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, agree: true, website: $('#website').value }) });
