@@ -128,7 +128,8 @@ socialProofRouter.get('/widget.js', cors, (req, res) => {
     ? '' : fs.readFileSync(path.join(__dirname, '..', 'public', 'order-popup.js'), 'utf8').replace("'__GATE__'", "''");
   // Return request form, opened with 499k.org/#return.
   const returnForm = fs.readFileSync(path.join(__dirname, '..', 'public', 'return-form.js'), 'utf8')
-    + '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'track-form.js'), 'utf8'); // + track your order (#track)
+    + '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'track-form.js'), 'utf8') // + track your order (#track)
+    + '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'valu-guide.js'), 'utf8'); // + how to pay with valU (#valu)
   res.type('application/javascript');
   res.set('Cache-Control', 'public, max-age=300');
   res.send(src + '\n' + wa + '\n' + party + '\n' + header + '\n' + trust + '\n' + allProducts + '\n' + theme + '\n' + orderPopup + '\n' + returnForm);
@@ -150,6 +151,8 @@ socialProofRouter.get('/photos.json', cors, (_req, res) => {
 // Payment-method logos for the product-page trust block (official files the
 // store got from each provider, dropped in public/pay/<name>.svg|png).
 socialProofRouter.use('/pay', cors, express.static(path.join(__dirname, '..', 'public', 'pay'), { maxAge: '7d', fallthrough: false }));
+// Screenshots for the storefront guides (e.g. public/guide/valu-1.jpg for #valu).
+socialProofRouter.use('/guide', cors, express.static(path.join(__dirname, '..', 'public', 'guide'), { maxAge: '7d', fallthrough: false }));
 socialProofRouter.get('/pay.json', cors, (_req, res) => {
   let files = [];
   try { files = fs.readdirSync(path.join(__dirname, '..', 'public', 'pay')).filter((f) => /\.(svg|png|webp|jpe?g)$/i.test(f)); } catch { /* none yet */ }
