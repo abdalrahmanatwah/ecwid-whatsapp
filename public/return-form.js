@@ -7,7 +7,7 @@
   if (window.__k499ReturnForm) return;
   window.__k499ReturnForm = true;
   var BASE = 'https://ecwid-whatsapp.onrender.com';
-  var FEE = 350;
+  var FEE = 400;
 
   function wanted() {
     return /^#\/?return\b/i.test(location.hash) || /[?&]return\b/i.test(location.search);

@@ -1,6 +1,6 @@
 // Pure helpers for the return form (validation + owner message), no deps.
 
-export const RETURN_FEE = Number(process.env.RETURN_FEE || 350);
+export const RETURN_FEE = Number(process.env.RETURN_FEE || 400);
 
 // Arabic-Indic / Persian digits → ASCII, keep digits only.
 export const digits = (s) => String(s || '')
