@@ -54,8 +54,7 @@
     + field('order', 'رقم الأوردر', '<input id="k4r-order" inputmode="numeric" placeholder="#123456789">', 'اكتب رقم الأوردر')
     + '<input class="k4r-hp" id="k4r-website" tabindex="-1" autocomplete="off">'
     + '<div class="k4r-fee">⚠️ مصاريف الاسترجاع <b>' + FEE + ' جنيه</b> (مصاريف الشحن)<br>هيتم خصمها من حساب الأوردر بتاعك.</div>'
-    + '<label class="k4r-agree"><input type="checkbox" id="k4r-agree"> موافق على خصم ' + FEE + ' جنيه مصاريف الشحن من حساب الأوردر</label>'
-    + '<button class="k4r-go" id="k4r-go" type="submit" disabled>تأكيد الاسترجاع</button>'
+    + '<button class="k4r-go" id="k4r-go" type="submit">تأكيد الاسترجاع</button>'
     + '<div class="k4r-msg" id="k4r-msg"></div></form>';
 
   var root = null;
@@ -79,8 +78,7 @@
     document.body.appendChild(root);
     document.documentElement.classList.add('k4r-open');
     root.querySelector('.k4r-x').onclick = close;
-    var agree = q('k4r-agree'), go = q('k4r-go');
-    agree.onchange = function () { go.disabled = !agree.checked; };
+    var go = q('k4r-go');
     q('k4r-f').onsubmit = function (e) {
       e.preventDefault();
       var v = { name: q('k4r-name').value.trim(), phone: toAscii(q('k4r-phone').value).replace(/\D/g, ''),
@@ -88,7 +86,7 @@
       var bad = { name: v.name.length < 2, phone: !/^01\d{9}$/.test(v.phone), address: v.address.length < 5, order: v.order.length < 3 };
       var any = false;
       root.querySelectorAll('.k4r-f').forEach(function (el) { var b = bad[el.getAttribute('data-k')]; el.classList.toggle('k4r-bad', b); any = any || b; });
-      if (any || !agree.checked) return;
+      if (any) return;
       go.disabled = true; go.textContent = 'جاري الإرسال…'; q('k4r-msg').style.display = 'none';
       v.agree = true; v.website = q('k4r-website').value;
       fetch(BASE + '/return/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
