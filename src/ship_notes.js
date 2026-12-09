@@ -22,6 +22,7 @@ import { isAuto } from './auto_marks.js';
 import { store } from './store.js';
 import { phoneKeys, ecwidPhones } from './phones.js';
 import { recordTouch, rawUpdateMs } from './note_touches.js';
+import { notifyShipped } from './shipped_msgs.js';
 
 const ENABLED = String(process.env.SHIP_NOTES ?? 'true').toLowerCase() !== 'false';
 const FILE = process.env.SHIP_NOTES_FILE || '/var/data/ship_notes.json';
@@ -122,6 +123,9 @@ export async function runShipNotes({ force = false, dryRun = false, days = LOOKB
         recordTouch(id, prev); // so other steps don't read this note as a new event
         s.done[id] = { at: new Date().toISOString(), line };
         result.written.push({ order: o.orderNumber || id, line });
+        // First time we see it shipped with Bosta/QP → tell the customer (once).
+        const msg = await notifyShipped(o, line);
+        if (msg) { s.done[id].shippedMsg = msg; (result.shippedMsgs ||= []).push({ order: o.orderNumber || id, ...msg }); }
       } catch (e) {
         result.failed.push({ order: o.orderNumber || id, error: String(e.message).slice(0, 160) });
       }
