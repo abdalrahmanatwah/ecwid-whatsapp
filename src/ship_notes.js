@@ -115,7 +115,7 @@ export async function runShipNotes({ force = false, dryRun = false, days = LOOKB
       if (notes.includes(MARK)) { s.done[id] = { at: new Date().toISOString(), existing: true }; continue; }
       result.checked++;
       const line = carrierLine(o, { qpOrders, auto: isAuto, qpFrom });
-      if (!line) { result.waiting++; continue; }
+      if (!line) { result.waiting++; const st = String(o.fulfillmentStatus || '?'); (result.waitingByStatus ||= {})[st] = (result.waitingByStatus[st] || 0) + 1; continue; }
       if (dryRun) { result.written.push({ order: o.orderNumber || id, line }); continue; }
       try {
         const prev = rawUpdateMs(o);
@@ -139,5 +139,8 @@ export async function maybeRunShipNotes() { return runShipNotes(); }
 export function shipNotesStatus() {
   const s = load();
   const days = allQpOrders().map((q) => String(q.order_date || q.collected || '').slice(0, 10)).filter(Boolean).sort();
-  return { enabled: ENABLED, days: LOOKBACK_DAYS, qpOrdersFrom: days[0] || null, qpOrdersTo: days[days.length - 1] || null, lastRunAt: s.lastRunAt, lastResult: s.lastResult, done: Object.keys(s.done).length };
+  const shippedMsgs = Object.entries(s.done).filter(([, v]) => v.shippedMsg).map(([id, v]) => ({ order: id, at: v.at, line: v.line, ...v.shippedMsg })).sort((a, b) => (b.at > a.at ? 1 : -1)).slice(0, 30);
+  const recentNotes = Object.entries(s.done).filter(([, v]) => v.line).map(([id, v]) => ({ order: id, at: v.at, line: v.line })).sort((a, b) => (b.at > a.at ? 1 : -1)).slice(0, 15);
+  return { enabled: ENABLED, days: LOOKBACK_DAYS, qpOrdersFrom: days[0] || null, qpOrdersTo: days[days.length - 1] || null, lastRunAt: s.lastRunAt, lastResult: s.lastResult, done: Object.keys(s.done).length,
+    shippedTemplate: process.env.SHIPPED_TEMPLATE_NAME || null, shippedMsgs, recentNotes };
 }
