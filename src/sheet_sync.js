@@ -15,6 +15,7 @@
 // column Q, and ids already handled are also remembered on disk, so a row you
 // delete on purpose (e.g. after reviewing it) is not re-added.
 
+import { todayTotalsFrom, todayTotalsText } from './today_totals.js';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { Router } from 'express';
@@ -852,8 +853,10 @@ export async function runSheetSync({ force = false, dryRun = DRY_RUN } = {}) {
 
     console.log(`[sheet] sync: +${added.length} sales, +${newReviews.length} for review, bosta via ${bostaSource}${dryRun ? ' (dry run)' : ''}`);
     if (!dryRun && (added.length || newReviews.length)) {
+      let totals = '';
+      try { totals = await todayTotals(); } catch (e) { console.warn('[sheet] today totals failed:', e.message); }
       await notifyMerchant(
-        `📊 شيت المبيعات: اتضاف ${added.length} أوردر${newReviews.length ? `، و${newReviews.length} محتاجين مراجعة في تاب "${REVIEW_TAB}"` : ''}.`
+        `📊 شيت المبيعات: اتضاف ${added.length} أوردر${newReviews.length ? `، و${newReviews.length} محتاجين مراجعة في تاب "${REVIEW_TAB}"` : ''}.${totals ? `\n\n${totals}` : ''}`
       );
     }
     return result;
@@ -861,6 +864,16 @@ export async function runSheetSync({ force = false, dryRun = DRY_RUN } = {}) {
     running = false;
     layoutCache = null;
   }
+}
+
+async function todayTotals() {
+  const now = new Date(Date.now() + 2 * 3600_000); // Cairo (UTC+2)
+  const key = now.toISOString().slice(0, 7);
+  const day = `${now.toISOString().slice(8, 10)}/${now.toISOString().slice(5, 7)}`;
+  const tab = monthTabName(key);
+  const { total } = await readLayoutFresh(tab);
+  const rows = await sheets.getValues(SHEET_ID, `${q(tab)}!A${FIRST_DATA_ROW}:H${total - 1}`);
+  return todayTotalsText(todayTotalsFrom(rows, day));
 }
 
 // Called from the poller every cycle; self-throttled to SHEET_SYNC_INTERVAL_MINUTES.
