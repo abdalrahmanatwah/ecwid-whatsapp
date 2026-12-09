@@ -16,6 +16,6 @@ export function todayTotalsText(by) {
   const names = Object.keys(by);
   if (!names.length) return '';
   const all = names.reduce((a, k) => ({ n: a.n + by[k].n, sales: a.sales + by[k].sales, net: a.net + by[k].net }), { n: 0, sales: 0, net: 0 });
-  return [`💰 تحصيل النهارده لحد دلوقتي: ${f(all.sales)} ج (${all.n} أوردر) · بعد الشحن ${f(all.net)} ج`,
-    ...names.map((k) => `• ${k}: ${f(by[k].sales)} ج (${by[k].n}) · بعد الشحن ${f(by[k].net)}`)].join('\n');
+  return [`💰 تحصيل النهارده لحد دلوقتي (بعد الشحن): ${f(all.net)} ج من ${all.n} أوردر`,
+    ...names.map((k) => `• ${k}: ${f(by[k].net)} ج (${by[k].n})`)].join('\n');
 }
