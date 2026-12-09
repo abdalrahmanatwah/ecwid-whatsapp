@@ -9,6 +9,7 @@
 // means not already delivered, returned or cancelled. Each QP order is
 // handled once (remembered in /var/data/qp_ecwid.json).
 
+import { itemsText } from './order_text.js';
 import { phoneKeys, ecwidPhones, POSTPONED_NOTE } from './phones.js';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -199,7 +200,7 @@ export async function runQpEcwidSync({ force = false, dryRun = false } = {}) {
               continue;
             }
           }
-          result[out.kind].push({ serial, ecwid: labels });
+          result[out.kind].push({ serial, ecwid: labels, items: m.orders.map(itemsText).filter(Boolean).join(' + ') });
         } else if (m.closed) {
           if (!dryRun) state.handled[serial] = { kind: out.kind, already: m.closed.map((o) => String(o.id)), at: result.at };
           result.alreadyClosed.push({ serial, ecwid: m.closed.map((o) => o.orderNumber || o.id) });
@@ -224,7 +225,7 @@ export async function runQpEcwidSync({ force = false, dryRun = false } = {}) {
 
     if (!dryRun) {
       const lines = [];
-      if (result.delivered.length) lines.push(`✅ Delivered + Paid على Ecwid: ${result.delivered.flatMap((x) => x.ecwid.map((e) => `#${e}`)).join('، ')}`);
+      if (result.delivered.length) lines.push(`✅ اتسلّموا (QP) واتعلّموا Delivered + Paid على Ecwid:\n${result.delivered.map((x) => `${x.ecwid.map((e) => `#${e}`).join('، ')}${x.items ? ` — 👟 ${x.items}` : ''}`).join('\n')}`);
       const cm = result.customerMessages || {};
       if (cm.sent?.length) {
         const d = cm.sent.filter((x) => x.kind === 'delivered').length;
