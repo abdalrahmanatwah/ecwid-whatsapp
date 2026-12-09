@@ -19,6 +19,7 @@ import { normalizePhone } from './phone.js';
 import { store } from './store.js';
 import { reallyUpdatedSince } from './note_touches.js';
 import { notifyMerchant } from './notify.js';
+import { itemsText } from './order_text.js';
 
 const COUNTRY = process.env.DEFAULT_COUNTRY_CODE || '20';
 // Your own number — gets a direct WhatsApp ping when an order gets postponed
@@ -355,7 +356,9 @@ export async function trackFromEcwid() {
           catch (e) { console.warn(`[track] couldn't set Ecwid ${DELIVERED_STATUS} for ${rec.orderId}:`, e.message); }
           const offerSent = await trySend(customer, DELIVERED_TEMPLATE, LANG, rec.orderId);
           store.upsert(rec.orderId, { status: 'delivered' });
-          await notifyMerchant(`📦 Order ${rec.orderId} DELIVERED — marked Delivered + Paid on Ecwid${offerSent ? ' and sent the 100 EGP offer.' : ' but the 100 EGP offer was NOT sent (see logs).'}`);
+          let shoes = '';
+          try { shoes = itemsText(await getOrder(rec.orderId)); } catch { /* alert without items */ }
+          await notifyMerchant(`✅ أوردر ${rec.orderId} اتسلّم (بوسطة)${shoes ? `\n👟 ${shoes}` : ''}\nاتعلّم Delivered + Paid على Ecwid${offerSent ? ' واتبعت عرض الـ 100 جنيه.' : ' — بس عرض الـ 100 جنيه ما اتبعتش (شوف اللوج).'}`);
           console.log(`[track] order ${rec.orderId} delivered — Ecwid updated${offerSent ? ' + offer sent' : ', offer NOT sent'}`);
         } else if (isReturned(st.value)) {
           const askNow = REJECTED_TEMPLATE && customer && !rec.exceptionNotified;
