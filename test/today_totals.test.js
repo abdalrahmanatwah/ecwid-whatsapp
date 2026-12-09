@@ -7,5 +7,5 @@ test('today totals by carrier, returns subtract', () => {
   const by = todayTotalsFrom(rows, '09/12');
   assert.deepEqual(by['بوسطة'], { n: 1, sales: 350, net: 70 });
   assert.equal(by.QP.n, 1);
-  assert.match(todayTotalsText(by), /3,350 ج \(2 أوردر\)/);
+  assert.match(todayTotalsText(by), /2,990 ج من 2 أوردر/);
 });
