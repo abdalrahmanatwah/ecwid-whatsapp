@@ -215,7 +215,10 @@ export async function storefrontProducts() {
   // Products added after the snapshot count as on offer when they show a
   // discount (old price above the price), so new arrivals on sale go on top too.
   for (const p of out) p.offer = before[p.id] != null ? Number(p.price) < Number(before[p.id]) : Boolean(p.old && p.old > p.price);
-  out.sort((a, b) => Number(b.offer) - Number(a.offer));
+  // Owner's pick: these exact prices (e.g. 1,999 / 2,999) come before everything else.
+  const top = new Set(String(process.env.TOP_PRICES ?? '1999,2999').split(',').map((x) => Number(x.trim())).filter(Boolean));
+  const rank = (p) => (top.has(Math.round(Number(p.price))) ? 0 : p.offer ? 1 : 2);
+  out.sort((a, b) => rank(a) - rank(b)); // stable: newest first inside each group
   storefrontCache = { at: Date.now(), items: out };
   return out;
 }
