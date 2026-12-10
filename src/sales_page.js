@@ -302,7 +302,7 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:12p
 .big .value{font-size:44px;font-weight:700;letter-spacing:-1px;margin:6px 0 2px}
 .big .sub{color:var(--muted);font-size:13px}
 .big.profit{background:linear-gradient(135deg,var(--accent-soft),var(--panel) 70%)}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:14px}
 .kpi .label{color:var(--muted);font-size:13px}
 .kpi .value{font-size:24px;font-weight:600;margin-top:4px}
 .kpi .hint{font-size:12px;color:var(--muted);margin-top:2px}
@@ -557,6 +557,7 @@ function renderMonth(m) {
     kpi('الأوردرات المستلمة', orders?.value, (pairs?.value || '-') + ' زوج'),
     kpi('نسبة الاستلام', rate?.value, (returned?.value || '0') + ' مرتجع'),
     kpi('مصاريف الإعلانات', ads?.value, 'للأوردر ' + (find(S, /^تكلفة الإعلان/)?.value || '-')),
+    kpi('تكلفة التسليمة الواحدة', find(S, /^تكلفة التسليمة/)?.value, 'كل المصاريف: إعلان + باكدچينج + مرتجعات + ثابتة'),
     kpi('الفاضل بعد المورد', left?.value, 'المستحق للمورد ' + (due?.value || '-'))));
 
   // daily chart
