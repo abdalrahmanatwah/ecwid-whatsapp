@@ -54,7 +54,9 @@ function windowOpen(s) { return s.lastInbound && Date.now() - new Date(s.lastInb
 const recent = new Map();
 
 async function viaTemplate(text, s) {
-  await sendTemplate(MERCHANT, NOTIFY_TEMPLATE, NOTIFY_LANG, [String(text).slice(0, 900)]);
+  // Template variables can't hold new lines, tabs or 4+ spaces in a row.
+  const flat = String(text).replace(/\s*\n+\s*/g, ' · ').replace(/\t/g, ' ').replace(/ {2,}/g, ' ').trim();
+  await sendTemplate(MERCHANT, NOTIFY_TEMPLATE, NOTIFY_LANG, [flat.slice(0, 900)]);
   s.viaTemplate++; s.lastAt = new Date().toISOString(); saveState(s);
 }
 
