@@ -313,6 +313,13 @@ qpEcwidRouter.get('/suspect', async (_req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// Clear the automation's mark on orders it changed by mistake: ?ids=EPURF,JHFQ0
+qpEcwidRouter.get('/unmark', async (req, res) => {
+  const { unmarkAuto } = await import('./auto_marks.js');
+  const ids = String(req.query.ids || '').split(/[\s,]+/).filter(Boolean);
+  res.json(ids.map((id) => ({ id, cleared: unmarkAuto(id) })));
+});
+
 // ?dry=1 shows the matches without changing Ecwid.
 qpEcwidRouter.get('/run', async (req, res) => {
   try {

@@ -30,6 +30,15 @@ export function markAuto(orderId, what) {
   load().orders[String(orderId)] = { what, at: new Date().toISOString() };
   save();
 }
+// Forget a wrong automatic mark (e.g. a QP match on a newer order), so a later
+// manual Delivered on that order counts as a private-courier sale again.
+export function unmarkAuto(orderId) {
+  const o = load().orders;
+  const had = Boolean(o[String(orderId)]);
+  delete o[String(orderId)];
+  if (had) save();
+  return had;
+}
 export function isAuto(orderId) {
   return Boolean(load().orders[String(orderId)]);
 }
