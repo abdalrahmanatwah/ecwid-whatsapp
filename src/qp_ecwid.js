@@ -138,10 +138,14 @@ export function matchOrders(qp, ecwidOrders) {
   if (!phones.size) return { reason: 'no phone on the QP order' };
   const qpDay = new Date(String(qp.order_date || qp.collected || '').slice(0, 10) + 'T12:00:00Z').getTime();
   const earliest = Number.isNaN(qpDay) ? 0 : qpDay - LOOKBACK_DAYS * dayMs;
+  // An Ecwid order placed after this QP shipment was created can't be it: the
+  // same customer often orders again after a delivery (a day of slack for time zones).
+  const latest = Number.isNaN(qpDay) ? Infinity : qpDay + dayMs;
 
   const samePhone = ecwidOrders.filter((o) => {
     const placed = o.createTimestamp ? o.createTimestamp * 1000 : new Date(o.createDate || 0).getTime();
     if (placed && placed < earliest) return false;
+    if (placed && placed > latest) return false;
     for (const k of ecwidPhones(o)) if (phones.has(k)) return true;
     return false;
   });
@@ -285,6 +289,28 @@ qpEcwidRouter.get('/check', (req, res) => {
       why: !out ? 'status/note not read as delivered or refused' : out.day < MESSAGES_START ? 'before the message start date' : (s.messaged || {})[serial] ? 'already messaged' : 'will be messaged on the next run',
     };
   }));
+});
+
+// Orders this sync marked that were placed after their QP shipment (wrong match).
+qpEcwidRouter.get('/suspect', async (_req, res) => {
+  try {
+    const s = loadState();
+    const all = new Map(allQpOrders().map((o) => [String(o.serial), o]));
+    const orders = await searchOrders(Math.floor((Date.now() - 60 * dayMs) / 1000));
+    const byId = new Map(orders.map((o) => [String(o.id), o]));
+    const out = [];
+    for (const [serial, h] of Object.entries(s.handled || {})) {
+      const qp = all.get(serial);
+      const qpDay = new Date(String(qp?.order_date || qp?.collected || '').slice(0, 10) + 'T12:00:00Z').getTime();
+      for (const id of h.ecwid || []) {
+        const o = byId.get(String(id));
+        if (!o || Number.isNaN(qpDay)) continue;
+        const placed = o.createTimestamp ? o.createTimestamp * 1000 : new Date(o.createDate || 0).getTime();
+        if (placed > qpDay + dayMs) out.push({ serial, qpOrderDate: qp?.order_date || null, kind: h.kind, at: h.at, ecwid: o.orderNumber || o.id, ecwidId: o.id, placed: new Date(placed).toISOString(), now: o.fulfillmentStatus, payment: o.paymentStatus, total: o.total, name: o.shippingPerson?.name || '' });
+      }
+    }
+    res.json({ count: out.length, out });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ?dry=1 shows the matches without changing Ecwid.
