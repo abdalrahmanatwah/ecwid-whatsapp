@@ -21,3 +21,7 @@ test('countSizes counts distinct in-stock sizes', () => {
   ] }), 2);
   assert.equal(countSizes({ inStock: true }), 1);
 });
+test('countSizes uses Size option choices when there are no variations', () => {
+  assert.equal(countSizes({ inStock: true, options: [{ name: 'Size', choices: [{ text: '41' }, { text: '42' }, { text: '43' }] }, { name: 'Comfort Foam Insoles', choices: [{}, {}] }] }), 3);
+  assert.equal(countSizes({ inStock: false, options: [{ name: 'Size', choices: [{}] }] }), 0);
+});
