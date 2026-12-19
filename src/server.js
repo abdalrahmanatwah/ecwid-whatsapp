@@ -143,6 +143,13 @@ app.get('/dashboard/ecwid/orders-of-day', requireAuth, async (req, res) => {
   try { const { ordersOfDay } = await import('./ads_report.js'); res.json(await ordersOfDay(String(req.query.day || new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Cairo' })))); }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
+app.get('/dashboard/meta/insights', requireAuth, async (req, res) => {
+  try {
+    const { insightsRange } = await import('./ads_report.js');
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Cairo' });
+    res.json(await insightsRange({ since: String(req.query.since || today), until: String(req.query.until || today), level: String(req.query.level || 'account'), daily: req.query.daily !== '0' }));
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.get('/dashboard/meta/report', requireAuth, async (_req, res) => {
   try { const { adsReport } = await import('./ads_report.js'); res.json(await adsReport()); }
   catch (e) { res.status(500).json({ error: e.message }); }
