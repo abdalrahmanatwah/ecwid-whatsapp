@@ -18,7 +18,7 @@ function value(r) { for (const t of PURCHASE) { const v = act(r.action_values, t
 
 async function insights(params) {
   const url = new URL(`https://graph.facebook.com/${VERSION}/act_${ACCOUNT}/insights`);
-  url.searchParams.set('fields', 'campaign_name,adset_name,ad_name,ad_id,spend,impressions,clicks,ctr,cpm,actions,action_values');
+  url.searchParams.set('fields', 'campaign_name,adset_name,ad_name,ad_id,spend,impressions,reach,frequency,clicks,ctr,cpm,cpc,actions,action_values');
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.set('limit', '200');
   url.searchParams.set('access_token', TOKEN);
@@ -29,6 +29,9 @@ async function insights(params) {
     date: x.date_start, campaign: x.campaign_name, adset: x.adset_name, ad: x.ad_name,
     spend: Math.round(Number(x.spend) || 0), impressions: Number(x.impressions) || 0, clicks: Number(x.clicks) || 0,
     ctr: Math.round((Number(x.ctr) || 0) * 100) / 100, cpm: Math.round(Number(x.cpm) || 0),
+    reach: Number(x.reach) || 0, frequency: Math.round((Number(x.frequency) || 0) * 100) / 100, cpc: Math.round((Number(x.cpc) || 0) * 10) / 10,
+    lpv: act(x.actions, 'landing_page_view'), atc: act(x.actions, 'omni_add_to_cart') || act(x.actions, 'add_to_cart'),
+    checkout: act(x.actions, 'omni_initiated_checkout') || act(x.actions, 'initiate_checkout'),
     purchases: purchases(x), value: Math.round(value(x)),
   })).filter((x) => x.spend > 0 || x.purchases > 0);
 }
@@ -65,4 +68,23 @@ export async function ordersOfDay(day) {
     id: o.id, total: o.total, shipping: o.shippingOptionInfo?.shippingRate ?? null, pay: o.paymentStatus, ful: o.fulfillmentStatus,
     items: (o.items || []).map((i) => ({ name: i.name, price: i.price, qty: i.quantity, opts: (i.selectedOptions || []).map((x) => `${x.name}:${x.value}`).join(', ') })),
   }));
+}
+
+// Any date range: ?since=2026-12-01&until=2026-12-19&level=account|campaign|adset|ad&daily=1
+// plus Ecwid orders placed per day in the same range.
+export async function insightsRange({ since, until, level = 'account', daily = true }) {
+  const params = { level, time_range: JSON.stringify({ since, until }) };
+  if (daily) params.time_increment = '1';
+  const rows = await insights(params);
+  const from = Math.floor(Date.parse(since + 'T00:00:00+02:00') / 1000);
+  const to = Math.floor(Date.parse(until + 'T23:59:59+02:00') / 1000);
+  const orders = (await searchOrders(from)).filter((o) => (o.createTimestamp || 0) <= to);
+  const byDay = {};
+  for (const o of orders) {
+    const d = cairoDay(new Date((o.createTimestamp || 0) * 1000));
+    const x = (byDay[d] ||= { orders: 0, cancelled: 0, total: 0 });
+    x.orders++; x.total += Number(o.total) || 0;
+    if (/CANCELLED/.test(o.paymentStatus || '') || o.fulfillmentStatus === 'WILL_NOT_DELIVER') x.cancelled++;
+  }
+  return { since, until, level, rows, ecwidByDay: byDay };
 }
