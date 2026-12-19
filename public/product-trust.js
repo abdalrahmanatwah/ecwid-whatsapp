@@ -19,6 +19,8 @@
     ['cash', 'الدفع عند الاستلام'],
     ['calendar', 'تقسيط لحد 60 شهر'],
   ];
+  // Gift offer strip (empty GIFT to hide it).
+  var GIFT = ['🎁', '2 فرش طبي هدية', 'على أي أوردر فوق 4,000 جنيه'];
   var PAY_TITLE = 'ادفع بأمان عن طريق';
   // [label, logo file name in public/pay/ without extension]. A method shows its
   // logo once the official file is there; until then, its name.
@@ -63,6 +65,8 @@
       // Reset whatever the store theme puts on divs/spans inside the product column.
       '.k499-trust,.k499-trust *{box-sizing:border-box;margin:0;padding:0;line-height:1.5;letter-spacing:normal;text-transform:none;font-family:' + FONT + '}' +
       '.k499-trust{direction:rtl;text-align:right;color:' + INK + ';margin:28px 0 36px!important;padding:0!important;container-type:inline-size;clear:both;display:flex;flex-direction:column;gap:16px}' +
+      R + '.gf{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px 16px;border-radius:4px;background:' + INK + ';color:#fff;text-align:center}' +
+      R + '.gf .dd{color:#d6d6d6}' + R + '.gf .ge{font-size:26px;line-height:1}' +
       // Delivery: one bordered box, two rows.
       R + '.dl{border:1px solid ' + LINE + ';border-radius:4px}' +
       R + '.row{display:flex;align-items:center;justify-content:center;gap:14px;padding:16px 18px;text-align:center}' +
@@ -98,6 +102,7 @@
     var el = document.createElement('div');
     el.className = 'k499-trust';
     el.innerHTML =
+      (GIFT && GIFT.length ? '<div class="gf"><span class="ge">' + GIFT[0] + '</span><span><span class="tt">' + esc(GIFT[1]) + '</span> <span class="dd">' + esc(GIFT[2]) + '</span></span></div>' : '') +
       '<div class="dl">' + DELIVERY.map(function (d, i) {
         return '<div class="row' + (i === 0 ? ' hot' : '') + '"><span class="ic">' + icon(d[0], 20) + '</span>' +
           '<span><span class="tt">' + esc(d[1]) + '</span> <span class="dd">' + esc(d[2]) + '</span></span></div>';
