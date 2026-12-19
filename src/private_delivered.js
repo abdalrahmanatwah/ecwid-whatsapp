@@ -3,12 +3,12 @@
 //   - its fulfillment status is DELIVERED, changed on or after PRIVATE_AUTO_START;
 //   - the automation didn't set it (Bosta / QP delivered, cancellations…) —
 //     those are added from the carriers.
-// Courier cost per order: PRIVATE_COURIER_FEE (default 230). A row already in the
+// Courier cost per order: PRIVATE_COURIER_FEE (default 250). A row already in the
 // sheet (same ecwid:<number>) is never added twice.
 
 
 export const PRIVATE_AUTO_START = process.env.PRIVATE_AUTO_START || '2026-11-14';
-export const PRIVATE_COURIER_FEE = Number(process.env.PRIVATE_COURIER_FEE ?? 230);
+export const PRIVATE_COURIER_FEE = Number(process.env.PRIVATE_COURIER_FEE ?? 250);
 const DELIVERED = process.env.DELIVERED_FULFILLMENT_STATUS || 'DELIVERED';
 const LOOKBACK_DAYS = 14;
 
