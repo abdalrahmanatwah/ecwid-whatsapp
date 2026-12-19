@@ -591,8 +591,12 @@ async function syncPurchases(tabs, dryRun) {
     if (total <= FIRST_DATA_ROW) continue;
     const data = await sheets.getRawValues(SHEET_ID, `${q(tab.title)}!A${FIRST_DATA_ROW}:P${total - 1}`);
     for (const r of data) {
-      if (typeof r?.[0] !== 'number' || !r[2]) continue;
-      sales.push({ date: serialToDate(r[0]), name: String(r[2]), pairs: r.slice(11, 16), net: Number(r[7]) || 0, insoles: Number(r[4]) || 0 });
+      if (!r?.[2]) continue;
+      // Rows added by hand may hold the day as text ("07/12"): read it in the tab's month/year.
+      const date = typeof r[0] === 'number' ? serialToDate(r[0])
+        : /^\d{1,2}\/\d{1,2}$/.test(String(r[0] || '').trim()) ? parseDate(String(r[0]).trim(), Number(key.slice(0, 4))) : null;
+      if (!date) continue;
+      sales.push({ date, name: String(r[2]), pairs: r.slice(11, 16), net: Number(r[7]) || 0, insoles: Number(r[4]) || 0 });
     }
   }
   const result = allocate(purchases, sales);
