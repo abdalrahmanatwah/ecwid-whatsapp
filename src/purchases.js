@@ -23,6 +23,9 @@ export const serialToDate = (n) => new Date(EPOCH + Math.round(Number(n)) * 8640
 export function parseDate(v, year = new Date().getUTCFullYear()) {
   if (typeof v === 'number' && v > 30000) return serialToDate(v);
   const s = String(v || '').trim();
+  // A date typed as a formula: =DATE(2026,12,2)
+  let f = s.match(/^=\s*DATE\(\s*(\d{4})\s*[,;]\s*(\d{1,2})\s*[,;]\s*(\d{1,2})\s*\)$/i);
+  if (f) return `${f[1]}-${f[2].padStart(2, '0')}-${f[3].padStart(2, '0')}`;
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
   m = s.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?$/);

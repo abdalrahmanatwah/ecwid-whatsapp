@@ -24,3 +24,11 @@ test('sheet row counts gift insoles cost', () => {
   const old = privateSale({ ...order, total: 3800 }, [], '2026-12-21', 250);
   assert.equal(old.insoles, 0);
 });
+
+import { parseDate, allocate } from '../src/purchases.js';
+test('purchase dates typed as =DATE() are read', () => {
+  assert.equal(parseDate('=DATE(2026,12,2)'), '2026-12-02');
+  const r = allocate([{ row: 25, date: parseDate('=DATE(2026,12,2)'), key: 'ON Cloud', qty: 10 }],
+    [{ date: '2026-12-06', name: 'ON Cloud Tilt Remix All Day Trainers - Black', pairs: [0, 0, 0, 1, 0], net: 1873 }]);
+  assert.equal(r[25].sold, 1);
+});
