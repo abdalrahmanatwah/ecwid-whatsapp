@@ -215,12 +215,76 @@ export async function storefrontProducts() {
   // Products added after the snapshot count as on offer when they show a
   // discount (old price above the price), so new arrivals on sale go on top too.
   for (const p of out) p.offer = before[p.id] != null ? Number(p.price) < Number(before[p.id]) : Boolean(p.old && p.old > p.price);
-  // Owner's pick: these exact prices (e.g. 1,999 / 2,999) come before everything else.
-  const top = new Set(String(process.env.TOP_PRICES ?? '1999,2999').split(',').map((x) => Number(x.trim())).filter(Boolean));
-  const rank = (p) => (top.has(Math.round(Number(p.price))) ? 0 : p.offer ? 1 : 2);
-  out.sort((a, b) => rank(a) - rank(b)); // stable: newest first inside each group
+  if ((process.env.HOME_SORT || 'bestsellers') === 'bestsellers') {
+    // Best sellers of the last BESTSELLER_DAYS (90) first; ties keep newest first.
+    let sold = {};
+    try { sold = await salesByProduct(); } catch (e) { console.warn('[storefront] best sellers unavailable:', e.message); }
+    for (const p of out) p.sold = sold[p.id] || 0;
+    out.sort((a, b) => b.sold - a.sold);
+  } else {
+    // Owner's pick: these exact prices (e.g. 1,999 / 2,999) come before everything else.
+    const top = new Set(String(process.env.TOP_PRICES ?? '1999,2999').split(',').map((x) => Number(x.trim())).filter(Boolean));
+    const rank = (p) => (top.has(Math.round(Number(p.price))) ? 0 : p.offer ? 1 : 2);
+    out.sort((a, b) => rank(a) - rank(b)); // stable: newest first inside each group
+  }
   storefrontCache = { at: Date.now(), items: out };
   return out;
+}
+
+// Pairs sold per product id over the last BESTSELLER_DAYS days (cancelled,
+// refused and returned orders don't count). Cached 6 hours.
+let soldCache = { at: 0, map: null };
+export function countSold(orders) {
+  const map = {};
+  for (const o of orders) {
+    if (/CANCELLED|REFUNDED/.test(String(o.paymentStatus || '')) || ['WILL_NOT_DELIVER', 'RETURNED'].includes(o.fulfillmentStatus)) continue;
+    for (const it of o.items || []) if (it.productId) map[it.productId] = (map[it.productId] || 0) + (Number(it.quantity) || 1);
+  }
+  return map;
+}
+export async function salesByProduct() {
+  if (soldCache.map && Date.now() - soldCache.at < 6 * 3600_000) return soldCache.map;
+  const days = Number(process.env.BESTSELLER_DAYS || 90);
+  const orders = await searchOrders(Math.floor(Date.now() / 1000) - days * 86400);
+  soldCache = { at: Date.now(), map: countSold(orders) };
+  return soldCache.map;
+}
+
+// Reorder every category's products on the store by best sellers (last 90 days),
+// and set the store to show products in that (owner-defined) order.
+export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
+  const sold = await salesByProduct();
+  const cats = await listCategories();
+  const out = [];
+  for (const c of cats) {
+    const r = await fetch(`${BASE}/categories/${c.id}?responseFields=id,name,productIds`, { headers: authHeaders() });
+    if (!r.ok) { out.push({ id: c.id, name: c.name, error: `read ${r.status}` }); continue; }
+    const ids = (await r.json()).productIds || [];
+    const sorted = ids.map((id, i) => ({ id, i, n: sold[id] || 0 })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.id);
+    const changed = sorted.some((id, i) => id !== ids[i]);
+    const top = sorted.slice(0, 3).map((id) => `${id}:${sold[id] || 0}`);
+    if (changed && !dryRun) {
+      const u = await fetch(`${BASE}/categories/${c.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ productIds: sorted }) });
+      out.push({ id: c.id, name: c.name, products: ids.length, changed, top, ...(u.ok ? {} : { error: `update ${u.status}` }) });
+    } else out.push({ id: c.id, name: c.name, products: ids.length, changed, top });
+  }
+  let sortSetting = null;
+  if (!dryRun) {
+    const u = await fetch(`${BASE}/profile`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ settings: { defaultProductSortOrder: 'DEFINED_BY_STORE_OWNER' } }) });
+    sortSetting = u.ok ? 'DEFINED_BY_STORE_OWNER' : `failed ${u.status}`;
+  }
+  return { dryRun, sortSetting, categories: out };
+}
+
+// Runs from the poller once a day (BESTSELLER_SORT=off to stop).
+let lastBestsellerSort = 0;
+export async function maybeSortCategoriesByBestsellers() {
+  if (process.env.BESTSELLER_SORT === 'off') return null;
+  if (Date.now() - lastBestsellerSort < 24 * 3600_000) return null;
+  lastBestsellerSort = Date.now();
+  const r = await sortCategoriesByBestsellers();
+  console.log('[bestsellers] categories reordered:', r.categories.filter((c) => c.changed).length, 'sort setting:', r.sortSetting);
+  return r;
 }
 
 // Read-only: categories (id, name, parent).

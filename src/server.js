@@ -150,6 +150,10 @@ app.get('/dashboard/meta/insights', requireAuth, async (req, res) => {
     res.json(await insightsRange({ since: String(req.query.since || today), until: String(req.query.until || today), level: String(req.query.level || 'account'), daily: req.query.daily !== '0' }));
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
+app.get('/dashboard/ecwid/bestsellers', requireAuth, async (req, res) => {
+  try { const { sortCategoriesByBestsellers } = await import('./ecwid.js'); res.json(await sortCategoriesByBestsellers({ dryRun: req.query.apply !== '1' })); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
 app.get('/dashboard/meta/report', requireAuth, async (_req, res) => {
   try { const { adsReport } = await import('./ads_report.js'); res.json(await adsReport()); }
   catch (e) { res.status(500).json({ error: e.message }); }

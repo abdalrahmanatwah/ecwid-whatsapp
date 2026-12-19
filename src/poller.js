@@ -203,6 +203,14 @@ async function pollOnce() {
     console.error('[poll] Bosta paid fix step failed:', err.message);
   }
 
+  // 6c3) Store categories ordered by best sellers of the last 90 days (once a day).
+  try {
+    const { maybeSortCategoriesByBestsellers } = await import('./ecwid.js');
+    await maybeSortCategoriesByBestsellers();
+  } catch (err) {
+    console.error('[poll] best-seller sort step failed:', err.message);
+  }
+
   // 6d) Ecwid staff notes: who shipped the order (Bosta / QP / private courier; every 15 min).
   try {
     await maybeRunShipNotes();
