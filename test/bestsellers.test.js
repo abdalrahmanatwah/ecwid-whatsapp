@@ -11,3 +11,13 @@ test('countSold skips cancelled/returned orders and sums quantities', () => {
   ]);
   assert.deepEqual(m, { 1: 2, 2: 2 });
 });
+
+import { countSizes } from '../src/ecwid.js';
+test('countSizes counts distinct in-stock sizes', () => {
+  assert.equal(countSizes({ combinations: [
+    { id: 1, inStock: true, quantity: 2, options: [{ name: 'Size', value: '42' }] },
+    { id: 2, inStock: false, quantity: 0, options: [{ name: 'Size', value: '43' }] },
+    { id: 3, unlimited: true, options: [{ name: 'Size', value: '44' }] },
+  ] }), 2);
+  assert.equal(countSizes({ inStock: true }), 1);
+});
