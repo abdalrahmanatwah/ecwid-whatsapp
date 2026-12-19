@@ -238,7 +238,12 @@ export async function storefrontProducts() {
 let sizesCache = { at: 0, map: null };
 export function countSizes(p) {
   const combos = p.combinations || [];
-  if (!combos.length) return p.inStock === false || p.quantity === 0 ? 0 : 1;
+  if (p.inStock === false) return 0;
+  if (!combos.length) {
+    // Sizes kept as a plain option: the sizes offered are the option's choices.
+    const opt = (p.options || []).find((o) => /size|مقاس/i.test(o.name || ''));
+    return opt ? (opt.choices || []).length : 1;
+  }
   const sizes = new Set();
   for (const c of combos) {
     const ok = c.unlimited || c.inStock === true || Number(c.quantity) > 0;
@@ -252,7 +257,7 @@ export async function sizesByProduct() {
   if (sizesCache.map && Date.now() - sizesCache.at < 30 * 60_000) return sizesCache.map;
   const map = {};
   for (let offset = 0; offset < 3000; offset += 100) {
-    const res = await fetch(`${BASE}/products?limit=100&offset=${offset}&responseFields=total,count,items(id,inStock,quantity,unlimited,combinations(id,inStock,quantity,unlimited,options(name,value)))`, { headers: authHeaders() });
+    const res = await fetch(`${BASE}/products?limit=100&offset=${offset}&responseFields=total,count,items(id,inStock,quantity,unlimited,options(name,choices(text)),combinations(id,inStock,quantity,unlimited,options(name,value)))`, { headers: authHeaders() });
     if (!res.ok) throw new Error(`Ecwid products (sizes) failed: ${res.status}`);
     const j = await res.json();
     for (const p of j.items || []) map[p.id] = countSizes(p);
