@@ -217,10 +217,12 @@ export async function storefrontProducts() {
   for (const p of out) p.offer = before[p.id] != null ? Number(p.price) < Number(before[p.id]) : Boolean(p.old && p.old > p.price);
   if ((process.env.HOME_SORT || 'bestsellers') === 'bestsellers') {
     // Best sellers of the last BESTSELLER_DAYS (90) first; ties keep newest first.
-    let sold = {};
+    // Most sizes in stock first; then best sellers of the last 90 days; then newest.
+    let sold = {}, sizes = {};
     try { sold = await salesByProduct(); } catch (e) { console.warn('[storefront] best sellers unavailable:', e.message); }
-    for (const p of out) p.sold = sold[p.id] || 0;
-    out.sort((a, b) => b.sold - a.sold);
+    try { sizes = await sizesByProduct(); } catch (e) { console.warn('[storefront] sizes unavailable:', e.message); }
+    for (const p of out) { p.sold = sold[p.id] || 0; p.sizes = sizes[p.id] ?? 0; }
+    out.sort((a, b) => b.sizes - a.sizes || b.sold - a.sold);
   } else {
     // Owner's pick: these exact prices (e.g. 1,999 / 2,999) come before everything else.
     const top = new Set(String(process.env.TOP_PRICES ?? '1999,2999').split(',').map((x) => Number(x.trim())).filter(Boolean));
@@ -229,6 +231,35 @@ export async function storefrontProducts() {
   }
   storefrontCache = { at: Date.now(), items: out };
   return out;
+}
+
+// How many sizes each product has in stock (variations with stock > 0 or
+// unlimited; a product without variations counts as 1 if in stock). Cached 30 min.
+let sizesCache = { at: 0, map: null };
+export function countSizes(p) {
+  const combos = p.combinations || [];
+  if (!combos.length) return p.inStock === false || p.quantity === 0 ? 0 : 1;
+  const sizes = new Set();
+  for (const c of combos) {
+    const ok = c.unlimited || c.inStock === true || Number(c.quantity) > 0;
+    if (!ok) continue;
+    const opt = (c.options || []).find((o) => /size|مقاس/i.test(o.name || '')) || (c.options || [])[0];
+    sizes.add(opt ? String(opt.value) : String(c.id));
+  }
+  return sizes.size;
+}
+export async function sizesByProduct() {
+  if (sizesCache.map && Date.now() - sizesCache.at < 30 * 60_000) return sizesCache.map;
+  const map = {};
+  for (let offset = 0; offset < 3000; offset += 100) {
+    const res = await fetch(`${BASE}/products?limit=100&offset=${offset}&responseFields=total,count,items(id,inStock,quantity,unlimited,combinations(id,inStock,quantity,unlimited,options(name,value)))`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`Ecwid products (sizes) failed: ${res.status}`);
+    const j = await res.json();
+    for (const p of j.items || []) map[p.id] = countSizes(p);
+    if (offset + (j.count || 0) >= (j.total || 0) || !j.count) break;
+  }
+  sizesCache = { at: Date.now(), map };
+  return map;
 }
 
 // Pairs sold per product id over the last BESTSELLER_DAYS days (cancelled,
@@ -254,15 +285,16 @@ export async function salesByProduct() {
 // and set the store to show products in that (owner-defined) order.
 export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
   const sold = await salesByProduct();
+  const sizes = await sizesByProduct();
   const cats = await listCategories();
   const out = [];
   for (const c of cats) {
     const r = await fetch(`${BASE}/categories/${c.id}?responseFields=id,name,productIds`, { headers: authHeaders() });
     if (!r.ok) { out.push({ id: c.id, name: c.name, error: `read ${r.status}` }); continue; }
     const ids = (await r.json()).productIds || [];
-    const sorted = ids.map((id, i) => ({ id, i, n: sold[id] || 0 })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.id);
+    const sorted = ids.map((id, i) => ({ id, i, z: sizes[id] || 0, n: sold[id] || 0 })).sort((a, b) => b.z - a.z || b.n - a.n || a.i - b.i).map((x) => x.id);
     const changed = sorted.some((id, i) => id !== ids[i]);
-    const top = sorted.slice(0, 3).map((id) => `${id}:${sold[id] || 0}`);
+    const top = sorted.slice(0, 3).map((id) => `${id}:${sizes[id] || 0}sz/${sold[id] || 0}`);
     if (changed && !dryRun) {
       const u = await fetch(`${BASE}/categories/${c.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ productIds: sorted }) });
       out.push({ id: c.id, name: c.name, products: ids.length, changed, top, ...(u.ok ? {} : { error: `update ${u.status}` }) });
@@ -280,7 +312,7 @@ export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
 let lastBestsellerSort = 0;
 export async function maybeSortCategoriesByBestsellers() {
   if (process.env.BESTSELLER_SORT === 'off') return null;
-  if (Date.now() - lastBestsellerSort < 24 * 3600_000) return null;
+  if (Date.now() - lastBestsellerSort < Number(process.env.BESTSELLER_SORT_HOURS || 3) * 3600_000) return null;
   lastBestsellerSort = Date.now();
   const r = await sortCategoriesByBestsellers();
   console.log('[bestsellers] categories reordered:', r.categories.filter((c) => c.changed).length, 'sort setting:', r.sortSetting);
