@@ -32,7 +32,7 @@ function deliveredAt(d) {
   return String(d.deliveredAt || (typeof st.deliveryTime === 'string' ? st.deliveryTime : '') || d.updatedAt || '').slice(0, 10);
 }
 
-export async function checkBostaEcwid({ days = 21, fix = false } = {}) {
+export async function checkBostaEcwid({ days = 21, fix = false, trackingOnly = false } = {}) {
   const { deliveries } = await listRecentDeliveries({ sinceDays: days + 10 });
   const since = Date.now() - days * 86_400_000;
   const delivered = deliveries.filter((d) => isDelivered(d) && new Date(deliveredAt(d) || 0).getTime() >= since - 86_400_000);
@@ -51,6 +51,7 @@ export async function checkBostaEcwid({ days = 21, fix = false } = {}) {
   for (const d of delivered) {
     let o = byTracking.get(String(d.trackingNumber));
     let how = 'tracking';
+    if (!o && trackingOnly) { noOrder.push({ tracking: d.trackingNumber, delivered: deliveredAt(d), cod: d.cod ?? null }); continue; }
     if (!o) {
       const keys = phoneKeys([d.receiver?.phone, d.receiver?.secondPhone, d.receiverPhone].filter(Boolean).join(' '));
       const cands = [...keys].flatMap((k) => byPhone.get(k) || []);
@@ -64,7 +65,8 @@ export async function checkBostaEcwid({ days = 21, fix = false } = {}) {
     const rec = recs.get(String(o.id));
     const item = { ...row, order: o.orderNumber || o.id, orderId: o.id, matchedBy: how, ecwid: o.fulfillmentStatus, payment: o.paymentStatus,
       watcher: rec ? rec.status : 'not watched', trackingOnEcwid: trackingOf(o) || null };
-    if (o.fulfillmentStatus === DELIVERED) ok.push(item);
+    // Delivered on Bosta = the customer paid (cash or online link), so Ecwid must say Paid too.
+    if (o.fulfillmentStatus === DELIVERED && o.paymentStatus === PAID) ok.push(item);
     else notMarked.push(item);
   }
 
@@ -94,4 +96,17 @@ export async function checkBostaEcwid({ days = 21, fix = false } = {}) {
     markedOnEcwid: ok.length, notMarked: notMarked.length, noEcwidOrder: noOrder.length,
     reasons, fixed, notMarkedList: notMarked, noEcwidOrderList: noOrder,
   };
+}
+
+// Runs from the poller every BOSTA_PAID_FIX_HOURS (default 2): Bosta says delivered
+// (tracking number match only) but Ecwid isn't Delivered + Paid → fix it.
+let lastAuto = 0;
+export async function maybeRunBostaPaidFix() {
+  if (process.env.BOSTA_PAID_FIX === 'off') return null;
+  const every = Number(process.env.BOSTA_PAID_FIX_HOURS || 2) * 3600_000;
+  if (Date.now() - lastAuto < every) return null;
+  lastAuto = Date.now();
+  const r = await checkBostaEcwid({ days: 14, fix: true, trackingOnly: true });
+  if (r.fixed.length) console.log('[bosta-paid] fixed on Ecwid:', r.fixed.join(', '));
+  return r;
 }

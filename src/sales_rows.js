@@ -185,6 +185,7 @@ export function normalizeBosta(d) {
     customerPaid: bostaCustomerPaid(d),
     description: String(description).replace(/\s+/g, ' ').trim(),
     note: String(d.notes || ''),
+    phone: String(d.receiver?.phone || d.receiver?.secondPhone || d.receiverPhone || ''),
     createdDate: cairoDate(d.createdAt),
     deliveredDate: cairoDate(deliveredAt),
   };
