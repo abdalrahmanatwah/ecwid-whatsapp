@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { giftInsoles, withGiftNote } from '../src/gift_offer.js';
 import { privateSale } from '../src/sales_rows.js';
 
-test('gift only from 4000 and from the start date', () => {
-  assert.equal(giftInsoles(3999, '2026-12-20'), 0);
-  assert.equal(giftInsoles(4000, '2026-12-20'), 2);
+test('gift only from 4500 and from the start date', () => {
+  assert.equal(giftInsoles(4499, '2026-12-20'), 0);
+  assert.equal(giftInsoles(4500, '2026-12-20'), 2);
   assert.equal(giftInsoles(6800, '2026-12-05'), 0);
 });
 
@@ -16,7 +16,7 @@ test('gift note added once', () => {
 });
 
 test('sheet row counts gift insoles cost', () => {
-  const order = { id: 1, orderNumber: 1, total: 4148, items: [{ name: 'Asics COURT FF 3 Mako Blue/White', quantity: 1, selectedOptions: [{ name: 'Size', value: '44' }] }] };
+  const order = { id: 1, orderNumber: 1, total: 4600, items: [{ name: 'Asics COURT FF 3 Mako Blue/White', quantity: 1, selectedOptions: [{ name: 'Size', value: '44' }] }] };
   const s = privateSale(order, [], '2026-12-21', 250);
   assert.equal(s.action, 'sale');
   assert.equal(s.insoles, 2);

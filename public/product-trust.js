@@ -20,7 +20,7 @@
     ['calendar', 'تقسيط لحد 60 شهر'],
   ];
   // Gift offer strip (empty GIFT to hide it).
-  var GIFT = ['🎁', '2 فرش طبي هدية', 'على أي أوردر فوق 4,000 جنيه'];
+  var GIFT = ['🎁', '2 فرش طبي هدية', 'على أي أوردر فوق 4,500 جنيه'];
   var PAY_TITLE = 'ادفع بأمان عن طريق';
   // [label, logo file name in public/pay/ without extension]. A method shows its
   // logo once the official file is there; until then, its name.
