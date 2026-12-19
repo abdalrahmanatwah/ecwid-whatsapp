@@ -20,6 +20,8 @@ import { maybeRunQpEcwidSync } from './qp_ecwid.js';
 import { maybeRunEcwidManualMessages } from './ecwid_manual_msgs.js';
 import { maybeRunBostaDeliveredMessages } from './bosta_delivered_msgs.js';
 import { maybeRunShipNotes } from './ship_notes.js';
+import { updateOrder } from './ecwid.js';
+import { giftInsoles, withGiftNote } from './gift_offer.js';
 
 const COUNTRY = process.env.DEFAULT_COUNTRY_CODE || '20';
 const OVERLAP_SEC = 120;            // re-scan a little into the past when discovering new orders
@@ -28,6 +30,20 @@ const AUTO_SHIP = String(process.env.AUTO_SHIP ?? 'true').toLowerCase() !== 'fal
 const SHIP_DELAY_MIN = Number(process.env.SHIP_DELAY_MIN || 15); // grace window after confirm
 
 const nowUnix = () => Math.floor(Date.now() / 1000);
+
+// Orders of GIFT_MIN_TOTAL+ get the free-insoles line in their staff note, so
+// whoever packs the shipment adds them. Never blocks the poll.
+async function markGift(order, total) {
+  try {
+    const day = new Date(order.createDate || Date.now()).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+    const n = giftInsoles(total ?? order.total, day);
+    if (!n) return;
+    const notes = withGiftNote(order.privateAdminNotes, n);
+    if (notes == null) return;
+    await updateOrder(order.id, { privateAdminNotes: notes });
+    console.log(`[gift] order ${order.id} (${order.total}) → ${n} free insoles noted`);
+  } catch (e) { console.warn(`[gift] couldn't note gift on ${order?.id}:`, e.message); }
+}
 
 // Try to send the poll for one order. Records the outcome in the store.
 // Returns true on success. `isRetry` only affects logging.
@@ -54,10 +70,12 @@ async function attemptSend(orderId, prev = {}, isRetry = false) {
         confirmedAt: new Date().toISOString(),
         fromCart: true,
       });
+      await markGift(order, total);
       console.log(`[poll] order ${orderId} comes from a cart confirmation — standard poll skipped`);
       return true;
     }
 
+    await markGift(order, total);
     await sendPollTemplate(to, { products, total, orderId });
     store.upsert(orderId, { status: 'poll_sent', to, orderNumber });
     console.log(`[poll] ${isRetry ? 'retry succeeded' : 'poll sent'} for order ${orderId} to ${to}`);

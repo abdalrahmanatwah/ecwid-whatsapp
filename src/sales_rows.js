@@ -11,6 +11,7 @@
 //   skip   → ignored (still in transit, fee lines, return pickups)
 
 import { POSTPONED_NOTE } from './phones.js';
+import { giftInsoles, GIFT_MIN_TOTAL, GIFT_SHEET_FROM } from './gift_offer.js';
 
 const CAIRO_TZ = 'Africa/Cairo';
 
@@ -281,12 +282,15 @@ function reviewOrSale(n, priceTable) {
     partial = true;
   }
 
-  const insoles = countInsoles(n.description);
+  const paidInsoles = countInsoles(n.description);
+  // Free insoles for big orders (gift_offer.js): their cost goes on the row, no revenue.
+  const gift = giftInsoles(n.amount, date, { from: GIFT_SHEET_FROM });
+  const insoles = Math.max(paidInsoles, gift);
   const pairs = Object.fromEntries(BRANDS.map((b) => [b, 0]));
   const costs = [];
   const newModels = [];
   // Price each pair would have sold at (insoles taken out), for offer rules.
-  const insoleRevenue = insoles >= 2 ? 600 : insoles === 1 ? 350 : 0;
+  const insoleRevenue = paidInsoles >= 2 ? 600 : paidInsoles === 1 ? 350 : 0;
   const perPair = (n.amount - insoleRevenue) / shoes.length;
   let offerCost = false;
   for (const s of shoes) {
@@ -303,6 +307,7 @@ function reviewOrSale(n, priceTable) {
   if (newModels.length) notes.push('الجملة من الافتراضات (موديل جديد)');
   if (partial) notes.push('اتبعت أكتر من زوج والمحصّل زوج واحد — محسوب زوج');
   if (offerCost) notes.push('جملة العرض (اتفاق المورد)');
+  if (gift > paidInsoles) notes.push(`هدية ${gift} فرش (أوردر فوق ${GIFT_MIN_TOTAL.toLocaleString('en-US')})`);
 
   return {
     action: 'sale',

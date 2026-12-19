@@ -13,6 +13,7 @@
 // key form exists because browsers often block Basic Auth prompts inside iframes,
 // and the Ecwid control panel shows app pages in an iframe.
 
+import { GIFT_MIN_TOTAL, GIFT_OFF } from './gift_offer.js';
 import { Router } from 'express';
 import express from 'express';
 import fs from 'node:fs';
@@ -115,7 +116,10 @@ socialProofRouter.get('/widget.js', cors, (req, res) => {
   // …and the site header on every page.
   const header = fs.readFileSync(path.join(__dirname, '..', 'public', 'site-header.js'), 'utf8');
   // …and the trust block (delivery, promises, ways to pay) on product pages.
-  const trust = fs.readFileSync(path.join(__dirname, '..', 'public', 'product-trust.js'), 'utf8');
+  const trust = fs.readFileSync(path.join(__dirname, '..', 'public', 'product-trust.js'), 'utf8')
+    // + the free-insoles bar on the cart/checkout (gift_offer.js), unless the offer is off.
+    + (GIFT_OFF ? '' : '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'gift-bar.js'), 'utf8')
+      .replace('var GIFT_MIN = 4000;', `var GIFT_MIN = ${GIFT_MIN_TOTAL};`));
   // …and the home page "all products" section + the seasonal theme.
   // Preview gates: while set, the feature shows only with ?<gate> in the URL.
   const allGate = process.env.ALL_PRODUCTS_GATE ?? '';
