@@ -406,7 +406,7 @@ async function ensureReturnsCostFormulas(tabs) {
 
 // ---- actual Bosta fees ----------------------------------------------------------------
 
-const MAX_FEE_READS = Number(process.env.SHEET_SYNC_MAX_FEE_READS || 60);
+const MAX_FEE_READS = Number(process.env.SHEET_SYNC_MAX_FEE_READS || 150);
 
 // Bosta's list endpoint has no fee; read single deliveries for the ones that
 // need it (new sales, and returns not yet priced), within a per-run budget.
@@ -509,7 +509,9 @@ async function backfillBostaFees(tabs, state, dryRun) {
     rows.forEach((row, i) => {
       const id = String(row?.[16] || '');
       const g = String(row?.[6] ?? '');
-      if (id.startsWith('bosta:') && g.includes('$B$9')) {
+      // Still on an estimate: the old $B$9 formula, or a number written with the "شحن تقديري" note.
+      const estimated = g.includes('$B$9') || /شحن تقديري/.test(String(row?.[10] || ''));
+      if (id.startsWith('bosta:') && estimated) {
         items.push({ id, carrier: 'bosta', fee: null, tab: tab.title, r: FIRST_DATA_ROW + i, note: String(row?.[10] || '') });
       }
     });
