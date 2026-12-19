@@ -195,6 +195,14 @@ async function pollOnce() {
     console.error('[poll] Bosta delivered messages step failed:', err.message);
   }
 
+  // 6c2) Bosta delivered (incl. paid online) but Ecwid not Delivered + Paid → fix (every 2 h, tracking match only).
+  try {
+    const { maybeRunBostaPaidFix } = await import('./bosta_ecwid_check.js');
+    await maybeRunBostaPaidFix();
+  } catch (err) {
+    console.error('[poll] Bosta paid fix step failed:', err.message);
+  }
+
   // 6d) Ecwid staff notes: who shipped the order (Bosta / QP / private courier; every 15 min).
   try {
     await maybeRunShipNotes();

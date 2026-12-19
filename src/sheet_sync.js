@@ -113,8 +113,29 @@ async function fillOnlinePaid(orders, state) {
     const ts = [o.trackingNumber, ...(o.shipments || []).map((sh) => sh?.trackingNumber || sh?.tracking_number)].map((t) => String(t || '').trim()).filter(Boolean);
     for (const t of ts) byTracking.set(t, o);
   }
+  // Fallbacks when the Ecwid order has no tracking field: the tracking number in
+  // the staff note ("اتشحن مع: بوسطة · 123…"), then the receiver's phone (the
+  // newest open order placed up to 14 days before the shipment, never after it).
+  const { ecwidPhones, phoneKeys } = await import('./phones.js');
+  const byNote = new Map();
+  const byPhone = new Map();
+  for (const o of ecwid) {
+    for (const m of String(o.privateAdminNotes || '').matchAll(/\d{7,12}/g)) byNote.set(m[0], o);
+    for (const k of ecwidPhones(o)) (byPhone.get(k) || byPhone.set(k, []).get(k)).push(o);
+  }
+  const placed = (o) => (o.createTimestamp ? o.createTimestamp * 1000 : Date.parse(String(o.createDate || '').replace(' ', 'T').replace(' +0000', 'Z')) || 0);
+  const byPhoneFor = (n) => {
+    const shipped = Date.parse(`${n.createdDate || ''}T12:00:00+02:00`);
+    if (Number.isNaN(shipped)) return null;
+    const keys = [...phoneKeys(n.phone || '')];
+    const c = keys.flatMap((k) => byPhone.get(k) || [])
+      .filter((o) => placed(o) <= shipped + 86_400_000 && placed(o) >= shipped - 14 * 86_400_000)
+      .filter((o) => !/CANCELLED/.test(o.paymentStatus || '') && !['RETURNED', 'WILL_NOT_DELIVER'].includes(o.fulfillmentStatus))
+      .sort((a, b) => placed(b) - placed(a));
+    return c[0] || null;
+  };
   for (const n of zero) {
-    const o = byTracking.get(String(n.tracking));
+    const o = byTracking.get(String(n.tracking)) || byNote.get(String(n.tracking)) || byPhoneFor(n);
     if (!o || !(Number(o.total) > 0)) continue;
     n.amount = Number(o.total);
     const desc = ecwidDescription(o);
