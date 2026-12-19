@@ -1,10 +1,10 @@
-// "2 free medical insoles on any order of 4,000 EGP or more."
+// "2 free medical insoles on any order of 4,500 EGP or more."
 // One place for the offer's rules, used by the poller (staff note on new
 // orders) and the sheet (insole cost counted on the delivered row).
-// Env: GIFT_MIN_TOTAL (4000), GIFT_INSOLES (2), GIFT_FROM (YYYY-MM-DD, offer start),
+// Env: GIFT_MIN_TOTAL (4500), GIFT_INSOLES (2), GIFT_FROM (YYYY-MM-DD, offer start),
 // GIFT_OFF=true to switch it off.
 
-export const GIFT_MIN_TOTAL = Number(process.env.GIFT_MIN_TOTAL || 4000);
+export const GIFT_MIN_TOTAL = Number(process.env.GIFT_MIN_TOTAL || 4500);
 export const GIFT_INSOLES = Number(process.env.GIFT_INSOLES || 2);
 export const GIFT_FROM = process.env.GIFT_FROM || '2026-12-19';
 // Rows go by delivery day: orders from the 19th arrive from the 20th on, and

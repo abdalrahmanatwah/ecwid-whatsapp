@@ -6,7 +6,7 @@
   if (window.__k499Gift) return;
   window.__k499Gift = true;
 
-  var GIFT_MIN = 4000;
+  var GIFT_MIN = 4500;
   var GIFT = '2 فرش طبي هدية';
   var PAGES = ['CART', 'CHECKOUT_ADDRESS', 'CHECKOUT_DELIVERY', 'CHECKOUT_PAYMENT_DETAILS', 'CHECKOUT_PLACE_ORDER', 'CHECKOUT_ADDRESS_BOOK'];
   var FONT = '"DM Sans","IBM Plex Sans Arabic",system-ui,sans-serif';
