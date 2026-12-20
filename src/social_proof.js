@@ -119,7 +119,10 @@ socialProofRouter.get('/widget.js', cors, (req, res) => {
   const trust = fs.readFileSync(path.join(__dirname, '..', 'public', 'product-trust.js'), 'utf8')
     // + the free-insoles bar on the cart/checkout (gift_offer.js), unless the offer is off.
     + (GIFT_OFF ? '' : '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'gift-bar.js'), 'utf8')
-      .replace('var GIFT_MIN = 4500;', `var GIFT_MIN = ${GIFT_MIN_TOTAL};`));
+      .replace('var GIFT_MIN = 4500;', `var GIFT_MIN = ${GIFT_MIN_TOTAL};`))
+    // + winter snow over the store (SNOW=off to remove; stops by itself after SNOW_UNTIL).
+    + (String(process.env.SNOW || 'on').toLowerCase() === 'off' ? '' : '\n' + fs.readFileSync(path.join(__dirname, '..', 'public', 'snow.js'), 'utf8')
+      .replace('__SNOW_UNTIL__', process.env.SNOW_UNTIL || '2027-02-28'));
   // …and the home page "all products" section + the seasonal theme.
   // Preview gates: while set, the feature shows only with ?<gate> in the URL.
   const allGate = process.env.ALL_PRODUCTS_GATE ?? '';
