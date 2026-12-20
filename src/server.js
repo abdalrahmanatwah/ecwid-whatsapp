@@ -12,6 +12,7 @@ import { dashboardRouter } from './dashboard.js';
 import { requireAuth } from './auth.js';
 import * as qpOrders from './qp_orders.js';
 import { handleCartButton } from './abandoned_carts.js';
+import { handleFeedbackButton, noteFeedbackMessage, feedbackStatus, runFeedback } from './feedback_msgs.js';
 import { socialProofRouter } from './social_proof.js';
 import { sheetSyncRouter } from './sheet_sync.js';
 import { markAuto } from './auto_marks.js';
@@ -39,6 +40,19 @@ app.use('/return', returnsRouter);
 // Track-your-order lookup by phone for 499k.org/#track (public, rate-limited).
 app.use('/track', trackRouter);
 app.use('/dashboard/returns', requireAuth, returnsDashboardRouter);
+// 2-month "how are your shoes" check-in: replies list + dry run (?send=1 to send).
+app.get('/dashboard/feedback', requireAuth, (_req, res) => res.json(feedbackStatus()));
+app.get('/dashboard/feedback/run', requireAuth, async (req, res) => {
+  try { res.json(await runFeedback({ dryRun: req.query.send !== '1' })); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+// Count only (no names/phones): how many customers the check-in would reach now.
+app.get('/feedback/count', async (_req, res) => {
+  try {
+    const r = await runFeedback({ dryRun: true });
+    res.json({ template: r.template, candidates: r.candidates, wouldSend: r.preview.length, skipped: r.skipped.length });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
 // Social proof: customer photos under the product gallery (widget.js + photos.json public; /admin gated).
 app.use('/social-proof', socialProofRouter);
@@ -239,7 +253,17 @@ app.post('/webhooks/whatsapp', async (req, res) => {
         for (const msg of messages) {
           noteMerchantInbound(msg.from); // the owner wrote → free-text alerts work for 24h
           const payload = extractButtonPayload(msg);
-          if (!payload) continue;
+          if (!payload) {
+            // A text/photo answer to the 2-month "how are your shoes" message.
+            try { await noteFeedbackMessage(msg); } catch (e) { console.warn('[feedback] note failed:', e.message); }
+            continue;
+          }
+          try {
+            if (await handleFeedbackButton(payload, msg.from)) continue;
+          } catch (e) {
+            console.error('[whatsapp] feedback button handler error:', e.message);
+            continue;
+          }
 
           // Abandoned-cart offer buttons (CART_CONFIRM_<cartId> / CART_CANCEL_<cartId>).
           // Handled in abandoned_carts.js; returns true when it recognized the payload.

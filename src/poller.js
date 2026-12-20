@@ -229,6 +229,14 @@ async function pollOnce() {
     console.error('[poll] best-seller sort step failed:', err.message);
   }
 
+  // 6c4) 2-month "how are your shoes" WhatsApp check-in (feedback_msgs.js; off until its template is set).
+  try {
+    const { maybeRunFeedback } = await import('./feedback_msgs.js');
+    await maybeRunFeedback();
+  } catch (err) {
+    console.error('[poll] feedback step failed:', err.message);
+  }
+
   // 6d) Ecwid staff notes: who shipped the order (Bosta / QP / private courier; every 15 min).
   try {
     await maybeRunShipNotes();
