@@ -1,7 +1,9 @@
-/* 499K — falling snow over the storefront (winter season).
- * One fixed canvas over the page, clicks pass through it. A mix of soft dots and
- * ❄ / ✻ flakes, drifting slowly. The store is white, so flakes are icy blue-grey
- * with a faint white halo to stay visible on both white and photo areas.
+/* 499K — falling snow over the storefront (winter season). Light version:
+ * - starts only after the page has fully loaded (+1.5s), so it never delays the store
+ * - every flake is pre-drawn once to a tiny sprite; each frame is just drawImage
+ *   (no shadows/text rendering per frame), at most 30 frames a second, 1x pixel ratio
+ * - fewer flakes (16 on phones, 28 on desktop), and it pauses while the tab is hidden
+ *   or the page is being scrolled.
  * Off with ?nosnow in the URL, for reduced-motion users, and after SNOW_UNTIL. */
 (function () {
   'use strict';
@@ -13,87 +15,101 @@
   if (SNOW_UNTIL.charAt(0) !== '_' && new Date().toISOString().slice(0, 10) > SNOW_UNTIL) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  var GLYPHS = ['\u2744', '\u273B', '\u2745'];
-  var COLORS = ['168,190,214', '150,176,206', '190,206,224'];
-  var cv, ctx, W = 0, H = 0, dpr = 1, flakes = [], last = 0, running = true;
+  var FRAME_MS = 1000 / 30;
+  var cv, ctx, W = 0, H = 0, flakes = [], sprites = [], last = 0, acc = 0, hidden = false, scrollUntil = 0;
 
-  function count() { return W < 600 ? 34 : W < 1100 ? 55 : 75; }
+  function sprite(kind, size, rgb) {
+    var pad = 4, s = Math.ceil(size * 2 + pad * 2);
+    var c = document.createElement('canvas');
+    c.width = c.height = s;
+    var x = c.getContext('2d');
+    if (kind === 'dot') {
+      x.beginPath(); x.arc(s / 2, s / 2, size, 0, 6.2832);
+      x.fillStyle = 'rgb(' + rgb + ')'; x.fill();
+    } else {
+      x.font = size * 2 + 'px sans-serif';
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.shadowColor = 'rgba(255,255,255,.9)'; x.shadowBlur = 3;
+      x.fillStyle = 'rgb(' + rgb + ')';
+      x.fillText(kind, s / 2, s / 2);
+    }
+    return c;
+  }
+
+  function buildSprites() {
+    var cols = ['168,190,214', '150,176,206', '190,206,224'];
+    [1.6, 2.2, 3].forEach(function (r, i) { sprites.push(sprite('dot', r, cols[i % 3])); });
+    ['\u2744', '\u273B', '\u2745'].forEach(function (g, i) {
+      sprites.push(sprite(g, 8, cols[i % 3]));
+      sprites.push(sprite(g, 12, cols[(i + 1) % 3]));
+    });
+  }
 
   function make(top) {
     var glyph = Math.random() < 0.3;
+    var sp = glyph ? sprites[3 + ((Math.random() * 6) | 0)] : sprites[(Math.random() * 3) | 0];
     return {
+      sp: sp, half: sp.width / 2,
       x: Math.random() * W,
-      y: top ? -20 - Math.random() * 40 : Math.random() * H,
-      r: glyph ? 8 + Math.random() * 9 : 1.3 + Math.random() * 2.4,
-      vy: 18 + Math.random() * 32,              // px per second
-      vx: -8 + Math.random() * 16,
-      sway: 10 + Math.random() * 22, phase: Math.random() * 6.28, freq: 0.4 + Math.random() * 0.8,
-      spin: (Math.random() - 0.5) * 0.8, rot: Math.random() * 6.28,
-      a: 0.45 + Math.random() * 0.45,
-      c: COLORS[(Math.random() * COLORS.length) | 0],
-      g: glyph ? GLYPHS[(Math.random() * GLYPHS.length) | 0] : null,
+      y: top ? -sp.width - Math.random() * 40 : Math.random() * H,
+      vy: 18 + Math.random() * 30, vx: -6 + Math.random() * 12,
+      sway: 8 + Math.random() * 18, phase: Math.random() * 6.28, freq: 0.4 + Math.random() * 0.7,
+      a: 0.5 + Math.random() * 0.4,
     };
   }
 
   function size() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr;
-    cv.style.width = W + 'px'; cv.style.height = H + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var n = count();
+    cv.width = W; cv.height = H;
+    var n = W < 600 ? 16 : 28;
     while (flakes.length < n) flakes.push(make(false));
     flakes.length = n;
   }
 
-  function draw(t) {
-    if (!running) return;
-    var dt = last ? Math.min((t - last) / 1000, 0.05) : 0.016;
-    last = t;
+  function frame(t) {
+    if (hidden) return;
+    requestAnimationFrame(frame);
+    if (!last) { last = t; return; }
+    var dt = t - last; last = t;
+    if (t < scrollUntil) return;          // let scrolling have the whole frame
+    acc += dt;
+    if (acc < FRAME_MS) return;
+    var s = Math.min(acc, 100) / 1000; acc = 0;
     ctx.clearRect(0, 0, W, H);
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
-      f.phase += f.freq * dt;
-      f.y += f.vy * dt;
-      f.x += (f.vx + Math.cos(f.phase) * f.sway) * dt;
-      f.rot += f.spin * dt;
+      f.phase += f.freq * s;
+      f.y += f.vy * s;
+      f.x += (f.vx + Math.cos(f.phase) * f.sway) * s;
       if (f.y > H + 20 || f.x < -30 || f.x > W + 30) { flakes[i] = make(true); continue; }
       ctx.globalAlpha = f.a;
-      if (f.g) {
-        ctx.save();
-        ctx.translate(f.x, f.y); ctx.rotate(f.rot);
-        ctx.font = f.r * 2 + 'px sans-serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = 3;
-        ctx.fillStyle = 'rgb(' + f.c + ')';
-        ctx.fillText(f.g, 0, 0);
-        ctx.restore();
-      } else {
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, 6.2832);
-        ctx.fillStyle = 'rgb(' + f.c + ')';
-        ctx.fill();
-      }
+      ctx.drawImage(f.sp, (f.x - f.half) | 0, (f.y - f.half) | 0);
     }
     ctx.globalAlpha = 1;
-    requestAnimationFrame(draw);
   }
 
   function start() {
-    if (!document.body) { setTimeout(start, 200); return; }
     cv = document.createElement('canvas');
     cv.id = 'k499-snow';
     cv.setAttribute('aria-hidden', 'true');
-    cv.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147482000';
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147482000';
     document.body.appendChild(cv);
     ctx = cv.getContext('2d');
+    buildSprites();
     size();
-    window.addEventListener('resize', size);
+    var rt;
+    window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(size, 200); });
+    window.addEventListener('scroll', function () { scrollUntil = performance.now() + 150; }, { passive: true });
     document.addEventListener('visibilitychange', function () {
-      running = !document.hidden;
-      if (running) { last = 0; requestAnimationFrame(draw); }
+      hidden = document.hidden;
+      if (!hidden) { last = 0; requestAnimationFrame(frame); }
     });
-    requestAnimationFrame(draw);
+    requestAnimationFrame(frame);
   }
-  start();
+
+  function later() {
+    var go = function () { setTimeout(start, 1500); };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
+  }
+  later();
 })();
