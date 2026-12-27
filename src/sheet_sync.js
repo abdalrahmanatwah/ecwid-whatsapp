@@ -359,22 +359,24 @@ async function ensureReturnsTab(tabs) {
 }
 
 const COST_HEADERS = ['تكلفة شحن المرتجعات (فعلي)', 'مرتجعات اتعرف سعرها'];
+const PRIVATE_HEADER = 'مرتجع مندوب خاص';
 
 // Counts only ever go up: a refused shipment stays refused, while a month's
 // early days eventually fall out of the carrier lookback window (Bosta: 45
 // days, QP: 35), which would otherwise shrink an older month's count.
 async function writeReturns(counts, bostaComplete, qpFresh, costs = {}) {
-  const rows = await sheets.getFormulas(SHEET_ID, `${q(RETURNS_TAB)}!A1:H200`);
+  const rows = await sheets.getFormulas(SHEET_ID, `${q(RETURNS_TAB)}!A1:I200`);
   if (String(rows[0]?.[5] || '') !== COST_HEADERS[0]) {
     await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!F1:H1`, [[COST_HEADERS[0], null, COST_HEADERS[1]]]);
   }
+  if (String(rows[0]?.[8] || '') !== PRIVATE_HEADER) await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!I1`, [[PRIVATE_HEADER]]);
   const stamp = new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo' });
   for (const [key, c] of Object.entries(counts)) {
     let r = rows.findIndex((row) => String(row?.[0] || '') === key) + 1;
     if (!r) {
       r = rows.length + 1;
       rows.push([key]);
-      await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!A${r}:D${r}`, [[`'${key}`, 0, 0, `=B${r}+C${r}`]]);
+      await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!A${r}:D${r}`, [[`'${key}`, 0, 0, `=B${r}+C${r}+N(I${r})`]]);
     }
     // Only overwrite Bosta's count when the full Bosta listing was available.
     const prev = rows[r - 1] || [];
@@ -383,6 +385,10 @@ async function writeReturns(counts, bostaComplete, qpFresh, costs = {}) {
     if (bostaComplete && bosta !== Number(prev[1])) await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!B${r}`, [[bosta]]);
     // Only overwrite QP's count when the QP scraper has synced recently.
     if (qpFresh && qp !== Number(prev[2])) await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!C${r}`, [[qp]]);
+    // Private-courier returns (column I), and the total includes them.
+    const priv = Math.max(Number(prev[8]) || 0, c.private || 0);
+    if (priv !== (Number(prev[8]) || 0)) await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!I${r}`, [[priv]]);
+    if (!/I\d/.test(String(prev[3] || ''))) await sheets.updateValues(SHEET_ID, `${q(RETURNS_TAB)}!D${r}`, [[`=B${r}+C${r}+N(I${r})`]]);
     // Never replace a month's cost with one built from fewer returns (older
     // months were filled from carrier exports and only partly seen here).
     const cost = costs[key];
@@ -710,12 +716,36 @@ export async function runSheetSync({ force = false, dryRun = DRY_RUN } = {}) {
       if (c.action === 'return') {
         const key = monthKey(c.date);
         if (!key || key < startMonth) continue;
-        returnCounts[key] ||= { bosta: 0, qp: 0 };
+        returnCounts[key] ||= { bosta: 0, qp: 0, private: 0 };
         returnCounts[key][c.carrier]++;
         returnsSeen.push(c);
       } else if ((c.action === 'sale' || c.action === 'review') && c.date && c.date >= START && !state.processed[c.id]) {
         (c.action === 'sale' ? sales : reviews).push(c);
       }
+    }
+
+    // Ecwid orders set to Returned by hand (private courier) → returns, 200 shipping each.
+    let privateReturns = { found: 0 };
+    if (process.env.ECWID_STORE_ID && process.env.ECWID_API_TOKEN && String(process.env.PRIVATE_AUTO ?? 'true') !== 'false') {
+      try {
+        const { manualPrivateReturns } = await import('./private_delivered.js');
+        const pr = await manualPrivateReturns();
+        for (const c of pr) {
+          const key = monthKey(c.date);
+          if (!key || key < startMonth) continue;
+          (state.privateReturns ||= {})[c.id] = key; // remembered: counts must not drop when it leaves the lookback
+          returnsSeen.push(c);
+        }
+        privateReturns = { found: pr.length };
+      } catch (e) {
+        console.warn('[sheet] private-courier returns unavailable:', e.message);
+        privateReturns = { error: e.message };
+      }
+    }
+    for (const key of Object.values(state.privateReturns || {})) {
+      if (!key || key < startMonth) continue;
+      returnCounts[key] ||= { bosta: 0, qp: 0, private: 0 };
+      returnCounts[key].private = (returnCounts[key].private || 0) + 1;
     }
 
     // Ecwid orders marked Delivered by hand (private courier) → sales too.
@@ -866,6 +896,7 @@ export async function runSheetSync({ force = false, dryRun = DRY_RUN } = {}) {
       salesAdded: added.map((s) => ({ id: s.id, date: s.date, name: s.name, amount: s.amount })),
       reviewAdded: newReviews.map((r) => ({ id: r.id, date: r.date, reason: r.reason, amount: r.amount })),
       returnCounts,
+      privateReturns,
       returnCosts,
       bostaFeeReads: feeReads,
       feeBackfill,
