@@ -47,3 +47,43 @@ export async function manualPrivateSales(priceTable) {
   const sales = picked.map(({ order, day }) => privateSale(order, priceTable, day, PRIVATE_COURIER_FEE));
   return { sales, skipped };
 }
+
+// ---- Private-courier returns ----------------------------------------------------
+// An Ecwid order set to RETURNED by hand (not by the Bosta / QP automation, and
+// with no Bosta / QP shipment in its staff note) counts as a refused private-
+// courier shipment: it's added to the month's returns with PRIVATE_RETURN_FEE
+// (default 200) as its shipping cost, and the packaging follows the returns count.
+// Only returns from PRIVATE_RETURN_START on (default 2026-12-27) are counted.
+export const PRIVATE_RETURN_FEE = Number(process.env.PRIVATE_RETURN_FEE ?? 200);
+export const PRIVATE_RETURN_START = process.env.PRIVATE_RETURN_START || '2026-12-27';
+const RETURNED = process.env.RETURNED_FULFILLMENT_STATUS || 'RETURNED';
+const CARRIER_NOTE = /بوسطة|bosta|\bQP\b|كيو ?بي/i;
+
+export function pickPrivateReturns(orders, { start = PRIVATE_RETURN_START, auto = () => false, effectiveUpdate } = {}) {
+  const eff = effectiveUpdate || ((o) => (o.updateTimestamp ? o.updateTimestamp * 1000 : Date.parse(String(o.updateDate || '').replace(' ', 'T').replace(' +0000', 'Z')) || 0));
+  const out = [];
+  for (const o of orders) {
+    if (String(o.fulfillmentStatus) !== RETURNED) continue;
+    const t = eff(o);
+    const day = t ? cairoDay(Math.floor(t / 1000)) : null;
+    if (!day || day < start) continue;
+    const id = String(o.id ?? o.orderNumber);
+    if (auto(id) || auto(String(o.orderNumber))) continue; // returned by the Bosta / QP automation
+    if (CARRIER_NOTE.test(String(o.privateAdminNotes || ''))) continue; // shipped with a carrier: counted from the carrier
+    out.push({
+      action: 'return', id: `ecwid:${o.orderNumber || o.id}`, carrier: 'private', date: day,
+      fee: PRIVATE_RETURN_FEE, customerPaid: 0,
+    });
+  }
+  return out;
+}
+
+export async function manualPrivateReturns() {
+  const [{ searchOrders }, { isAuto }, { effectiveUpdateMs }] = await Promise.all([
+    import('./ecwid.js'), import('./auto_marks.js'), import('./note_touches.js'),
+  ]);
+  const fromDay = Date.parse(PRIVATE_RETURN_START + 'T00:00:00+02:00');
+  const from = Math.floor(Math.max(fromDay, Date.now() - LOOKBACK_DAYS * 864e5) / 1000);
+  const orders = await searchOrders(from, null, 'updated');
+  return pickPrivateReturns(orders, { auto: isAuto, effectiveUpdate: (o) => effectiveUpdateMs(o) });
+}
