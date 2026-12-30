@@ -830,10 +830,15 @@ export async function runSheetSync({ force = false, dryRun = DRY_RUN } = {}) {
     layoutCache = new Map();
 
     // Return counts.
+    // Never lets a returns-tab problem stop the steps after it (fees, ad spend, purchases).
     if (!dryRun && Object.keys(returnCounts).length) {
-      await ensureReturnsTab(tabs);
-      await writeReturns(returnCounts, bostaComplete, qpFresh, returnCosts);
-      await ensureReturnsCostFormulas(await sheets.getTabs(SHEET_ID));
+      try {
+        await ensureReturnsTab(tabs);
+        await writeReturns(returnCounts, bostaComplete, qpFresh, returnCosts);
+        await ensureReturnsCostFormulas(await sheets.getTabs(SHEET_ID));
+      } catch (e) {
+        console.warn('[sheet] returns tab update failed:', e.message);
+      }
     }
 
     // Actual Bosta fees on rows still showing the estimate.
