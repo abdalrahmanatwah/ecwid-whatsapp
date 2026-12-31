@@ -23,7 +23,6 @@ import { moneyData, MONEY_HTML } from './money_page.js';
 import { checkBostaEcwid } from './bosta_ecwid_check.js';
 import { returnsRouter, returnsDashboardRouter } from './returns.js';
 import { trackRouter } from './track.js';
-import { homeRouter } from './home_page.js';
 import { salesPageRouter, pageUrl, extraLinks, createExtraLink, revokeExtraLink, ensureExtraLink } from './sales_page.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -86,8 +85,7 @@ const NOT_CONTACTED_MESSAGE =
   'تمام، آسفين على الإزعاج 🙏 جاري حل المشكلة مع شركة الشحن دلوقتي وهنرجعلك بأقرب وقت.';
 
 // Health check
-app.get('/health', (_req, res) => res.send('Ecwid → WhatsApp order confirmation: running'));
-app.use(homeRouter); // home page with a button per system page
+app.get('/', (_req, res) => res.send('Ecwid → WhatsApp order confirmation: running'));
 
 /* ------------------------------------------------------------------ *
  * Dashboard: Bosta delivery rate, earnings, undelivered orders, etc.  *
