@@ -5,7 +5,7 @@
   'use strict';
   if (window.__k499PayGuides) return;
   window.__k499PayGuides = true;
-  var IMG = 'https://ecwid-whatsapp.onrender.com/social-proof/guide/';
+  var IMG = 'https://app.499k.org/social-proof/guide/';
 
   var S1 = { t: 'أكّد الأوردر على السايت', d: 'اختار الشوز والمقاس، وكمّل الأوردر عادي على السايت.' };
   var S2 = { t: 'أكّد الأوردر على الواتساب مع بوسطة', d: 'شركة بوسطة هتبعتلك رسالة على الواتساب علشان تأكّد معاهم الأوردر.' };

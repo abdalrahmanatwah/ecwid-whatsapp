@@ -5,7 +5,7 @@
   'use strict';
   if (window.__k499Track) return;
   window.__k499Track = true;
-  var BASE = 'https://ecwid-whatsapp.onrender.com';
+  var BASE = 'https://app.499k.org';
 
   function wanted() { return /^#\/?track\b/i.test(location.hash) || /[?&]track\b/i.test(location.search); }
 
