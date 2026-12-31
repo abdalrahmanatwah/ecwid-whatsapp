@@ -102,7 +102,7 @@ function cors(_req, res, next) {
 socialProofRouter.get('/widget.js', cors, (req, res) => {
   // Render terminates HTTPS at its proxy, so req.protocol alone would say "http".
   const proto = (req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim();
-  const base = process.env.PUBLIC_BASE_URL || `${proto}://${req.get('host')}`;
+  const base = process.env.PUBLIC_BASE_URL || `${proto}://${req.get('x-forwarded-host') || req.get('host')}`;
   const src = fs
     .readFileSync(path.join(__dirname, '..', 'public', 'social-proof-widget.js'), 'utf8')
     .replace('__SOCIAL_PROOF_BASE__', base);
