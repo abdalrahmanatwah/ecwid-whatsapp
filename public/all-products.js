@@ -8,7 +8,7 @@
   if (window.__k499All) return;
   window.__k499All = true;
 
-  var BASE = 'https://ecwid-whatsapp.onrender.com';
+  var BASE = 'https://app.499k.org';
   var TITLE = 'Black Friday Offers 🔥🔥🔥';
   var ID = 'tile-k499-all-products';
   var COLS = 5; // per row on desktop (3 on tablets, 2 on phones)

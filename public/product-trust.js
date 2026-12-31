@@ -32,7 +32,7 @@
     ['valU', 'valu']];
   // Which "how to pay" guide each method opens (pages from valu-guide.js: #cash, #instapay, #visa, #valu).
   var GUIDE = { cod: 'cash', instapay: 'instapay', visa: 'visa', mastercard: 'visa', meeza: 'visa', installments: 'visa', valu: 'valu' };
-  var BASE = 'https://ecwid-whatsapp.onrender.com';
+  var BASE = 'https://app.499k.org';
   // ---------------------------------------------------------------------------
 
   // Same look as the store: DM Sans (the theme font) + a matching Arabic face,

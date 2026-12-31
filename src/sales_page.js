@@ -16,7 +16,7 @@ import { buildPartnersData, PARTNERS_HTML } from './partners_page.js';
 
 const SHEET_ID = process.env.SALES_SHEET_ID || '';
 const SLUG_FILE = process.env.SALES_PAGE_FILE || '/var/data/sales_page.json';
-const PUBLIC_URL = (process.env.PUBLIC_BASE_URL || 'https://ecwid-whatsapp.onrender.com').replace(/\/$/, '');
+const PUBLIC_URL = (process.env.PUBLIC_BASE_URL || 'https://app.499k.org').replace(/\/$/, '');
 const CACHE_MS = 60_000;
 
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
