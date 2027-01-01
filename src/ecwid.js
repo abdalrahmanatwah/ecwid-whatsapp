@@ -335,8 +335,10 @@ export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
   }
   let sortSetting = null;
   if (!dryRun) {
-    const u = await fetch(`${BASE}/profile`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ settings: { defaultProductSortOrder: 'DEFINED_BY_STORE_OWNER' } }) });
-    sortSetting = u.ok ? 'DEFINED_BY_STORE_OWNER' : `failed ${u.status}`;
+    // Newest: Ecwid's own store-wide "newest first" (covers every listing, incl. "all products").
+    const order = mode === 'newest' ? 'ADDED_TIME_DESC' : 'DEFINED_BY_STORE_OWNER';
+    const u = await fetch(`${BASE}/profile`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ settings: { defaultProductSortOrder: order } }) });
+    sortSetting = u.ok ? order : `failed ${u.status}`;
   }
   return { dryRun, mode, sortSetting, categories: out };
 }
