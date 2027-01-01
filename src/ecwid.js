@@ -286,20 +286,48 @@ export async function salesByProduct() {
   return soldCache.map;
 }
 
+// When each product was added (Ecwid "created"), as ms. Cached 30 minutes.
+let createdCache = { at: 0, map: null };
+export async function createdByProduct() {
+  if (createdCache.map && Date.now() - createdCache.at < 30 * 60_000) return createdCache.map;
+  const map = {};
+  for (let offset = 0; offset < 3000; offset += 100) {
+    const res = await fetch(`${BASE}/products?limit=100&offset=${offset}&responseFields=total,count,items(id,created,createTimestamp)`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`Ecwid products (created) failed: ${res.status}`);
+    const j = await res.json();
+    for (const p of j.items || []) map[p.id] = (Number(p.createTimestamp) * 1000) || Date.parse(String(p.created || '').replace(' +0000', 'Z').replace(' ', 'T')) || Number(p.id) || 0;
+    if (offset + (j.count || 0) >= (j.total || 0) || !j.count) break;
+  }
+  createdCache = { at: Date.now(), map };
+  return map;
+}
+
+// Store order mode: "newest" (default, newest products first) or "bestsellers"
+// (most sizes in stock, then best sellers). Env STORE_SORT.
+export const STORE_SORT = () => (process.env.STORE_SORT || 'newest').toLowerCase();
+export function orderIds(ids, mode, { sizes = {}, sold = {}, created = {} } = {}) {
+  const rows = ids.map((id, i) => ({ id, i, z: sizes[id] || 0, n: sold[id] || 0, t: created[id] || 0 }));
+  if (mode === 'newest') rows.sort((a, b) => b.t - a.t || b.id - a.id);
+  else rows.sort((a, b) => b.z - a.z || b.n - a.n || a.i - b.i);
+  return rows.map((x) => x.id);
+}
+
 // Reorder every category's products on the store by best sellers (last 90 days),
 // and set the store to show products in that (owner-defined) order.
 export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
-  const sold = await salesByProduct();
-  const sizes = await sizesByProduct();
+  const mode = STORE_SORT();
+  const sold = mode === 'newest' ? {} : await salesByProduct();
+  const sizes = mode === 'newest' ? {} : await sizesByProduct();
+  const created = mode === 'newest' ? await createdByProduct() : {};
   const cats = await listCategories();
   const out = [];
   for (const c of cats) {
     const r = await fetch(`${BASE}/categories/${c.id}?responseFields=id,name,productIds`, { headers: authHeaders() });
     if (!r.ok) { out.push({ id: c.id, name: c.name, error: `read ${r.status}` }); continue; }
     const ids = (await r.json()).productIds || [];
-    const sorted = ids.map((id, i) => ({ id, i, z: sizes[id] || 0, n: sold[id] || 0 })).sort((a, b) => b.z - a.z || b.n - a.n || a.i - b.i).map((x) => x.id);
+    const sorted = orderIds(ids, mode, { sizes, sold, created });
     const changed = sorted.some((id, i) => id !== ids[i]);
-    const top = sorted.slice(0, 3).map((id) => `${id}:${sizes[id] || 0}sz/${sold[id] || 0}`);
+    const top = sorted.slice(0, 3).map((id) => mode === 'newest' ? `${id}:${new Date(created[id] || 0).toISOString().slice(0, 10)}` : `${id}:${sizes[id] || 0}sz/${sold[id] || 0}`);
     if (changed && !dryRun) {
       const u = await fetch(`${BASE}/categories/${c.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ productIds: sorted }) });
       out.push({ id: c.id, name: c.name, products: ids.length, changed, top, ...(u.ok ? {} : { error: `update ${u.status}` }) });
@@ -310,7 +338,7 @@ export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
     const u = await fetch(`${BASE}/profile`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ settings: { defaultProductSortOrder: 'DEFINED_BY_STORE_OWNER' } }) });
     sortSetting = u.ok ? 'DEFINED_BY_STORE_OWNER' : `failed ${u.status}`;
   }
-  return { dryRun, sortSetting, categories: out };
+  return { dryRun, mode, sortSetting, categories: out };
 }
 
 // Runs from the poller once a day (BESTSELLER_SORT=off to stop).
