@@ -11,7 +11,7 @@ import { notifyMerchant, merchantNumber, noteMerchantInbound, noteStatus, mercha
 import { dashboardRouter } from './dashboard.js';
 import { requireAuth } from './auth.js';
 import * as qpOrders from './qp_orders.js';
-import { handleCartButton } from './abandoned_carts.js';
+import { handleCartButton, cartStatus } from './abandoned_carts.js';
 import { handleFeedbackButton, noteFeedbackMessage, feedbackStatus, runFeedback } from './feedback_msgs.js';
 import { socialProofRouter } from './social_proof.js';
 import { sheetSyncRouter } from './sheet_sync.js';
@@ -41,6 +41,8 @@ app.use('/return', returnsRouter);
 // Track-your-order lookup by phone for 499k.org/#track (public, rate-limited).
 app.use('/track', trackRouter);
 app.use('/dashboard/returns', requireAuth, returnsDashboardRouter);
+// Abandoned-cart offers: config + counts (no phones).
+app.get('/dashboard/carts', requireAuth, (req, res) => res.json(cartStatus(Number(req.query.days) || 7)));
 // 2-month "how are your shoes" check-in: replies list + dry run (?send=1 to send).
 app.get('/dashboard/feedback', requireAuth, (_req, res) => res.json(feedbackStatus()));
 app.get('/dashboard/feedback/run', requireAuth, async (req, res) => {
