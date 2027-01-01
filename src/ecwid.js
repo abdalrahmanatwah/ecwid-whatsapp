@@ -302,6 +302,29 @@ export async function createdByProduct() {
   return map;
 }
 
+export function frontpagePlan(items) {
+  const featured = items.filter((p) => Number.isFinite(p.pos) && p.pos >= 0);
+  const sorted = featured.slice().sort((a, b) => b.t - a.t || b.id - a.id);
+  return sorted.map((p, i) => ({ id: p.id, from: p.pos, to: i + 1 })).filter((x) => x.from !== x.to);
+}
+async function orderFrontpageNewest({ dryRun = false } = {}) {
+  const items = [];
+  for (let offset = 0; offset < 3000; offset += 100) {
+    const res = await fetch(`${BASE}/products?limit=100&offset=${offset}&responseFields=total,count,items(id,created,createTimestamp,showOnFrontpage)`, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`Ecwid products (frontpage) failed: ${res.status}`);
+    const j = await res.json();
+    for (const p of j.items || []) items.push({ id: p.id, pos: p.showOnFrontpage == null ? -1 : Number(p.showOnFrontpage), t: (Number(p.createTimestamp) * 1000) || Date.parse(String(p.created || '').replace(' +0000', 'Z').replace(' ', 'T')) || p.id });
+    if (offset + (j.count || 0) >= (j.total || 0) || !j.count) break;
+  }
+  const plan = frontpagePlan(items);
+  let failed = 0;
+  if (!dryRun) for (const x of plan) {
+    const u = await fetch(`${BASE}/products/${x.id}`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ showOnFrontpage: x.to }) });
+    if (!u.ok) failed++;
+  }
+  return { featured: items.filter((p) => p.pos >= 0).length, moved: plan.length, failed };
+}
+
 // Store order mode: "newest" (default, newest products first) or "bestsellers"
 // (most sizes in stock, then best sellers). Env STORE_SORT.
 export const STORE_SORT = () => (process.env.STORE_SORT || 'newest').toLowerCase();
@@ -333,6 +356,10 @@ export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
       out.push({ id: c.id, name: c.name, products: ids.length, changed, top, ...(u.ok ? {} : { error: `update ${u.status}` }) });
     } else out.push({ id: c.id, name: c.name, products: ids.length, changed, top });
   }
+  // The store's front / "all products" listing follows each product's
+  // showOnFrontpage position (featured products only): renumber newest first.
+  let frontpage = null;
+  if (mode === 'newest') frontpage = await orderFrontpageNewest({ dryRun });
   let sortSetting = null;
   if (!dryRun) {
     // Newest: Ecwid's own store-wide "newest first" (covers every listing, incl. "all products").
@@ -340,7 +367,7 @@ export async function sortCategoriesByBestsellers({ dryRun = false } = {}) {
     const u = await fetch(`${BASE}/profile`, { method: 'PUT', headers: authHeaders(), body: JSON.stringify({ settings: { defaultProductSortOrder: order } }) });
     sortSetting = u.ok ? order : `failed ${u.status}`;
   }
-  return { dryRun, mode, sortSetting, categories: out };
+  return { dryRun, mode, sortSetting, frontpage, categories: out };
 }
 
 // Runs from the poller once a day (BESTSELLER_SORT=off to stop).
