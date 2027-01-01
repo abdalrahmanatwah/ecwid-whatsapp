@@ -45,6 +45,7 @@ const GIFT_NOTE  = process.env.CART_GIFT_NOTE || '🎁 هدية مع الأور�
 const ACTIVE_ORDER_STATUSES = new Set(['poll_sent', 'confirmed', 'confirmed_noship', 'tracking', 'ship_failed']);
 
 let lastRun = 0;
+let lastCycle = null; // summary of the last check, for cartStatus()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ─── Ecwid helper (Bearer header, same as ecwid.js) ──────────────────────────
@@ -232,6 +233,7 @@ export async function checkAbandonedCarts() {
     }
   }
 
+  lastCycle = { at: new Date().toISOString(), fetched: carts.length, sent, skip };
   // Always log a summary, so a quiet cycle is explained instead of silent.
   console.log(
     `[cart] cycle done — ${carts.length} cart(s) fetched, ${sent} offer(s) sent | skipped:`,
@@ -239,6 +241,23 @@ export async function checkAbandonedCarts() {
     ONLY_PHONE ? `| TEST MODE (only ${ONLY_PHONE})` : ''
   );
   if (skip.handled) console.log('[cart] already-handled breakdown:', JSON.stringify(handledBy), sampleError ? `| last error: ${sampleError}` : '');
+}
+
+// Status for the dashboard: config + counts by status over the last N days (no phones).
+export function cartStatus(days = 7) {
+  const since = Date.now() - days * 86_400_000;
+  const offers = Object.values(loadOffers());
+  const by = {}, recent = {};
+  let lastSent = null, lastError = null;
+  for (const o of offers) {
+    by[o.status] = (by[o.status] || 0) + 1;
+    const t = Date.parse(o.sentAt || o.respondedAt || '') || 0;
+    if (t >= since) recent[o.status] = (recent[o.status] || 0) + 1;
+    if (o.sentAt && (!lastSent || o.sentAt > lastSent)) lastSent = o.sentAt;
+    if (o.lastError) lastError = o.lastError;
+  }
+  return { enabled: Boolean(TEMPLATE), template: TEMPLATE || null, lang: LANG, testModeOnly: Boolean(ONLY_PHONE),
+    intervalMinutes: INTERVAL / 60_000, lastCycle, lastSent, total: offers.length, allTime: by, [`last${days}Days`]: recent, lastError };
 }
 
 // ─── Button handler — call this from server.js's WhatsApp webhook ────────────
