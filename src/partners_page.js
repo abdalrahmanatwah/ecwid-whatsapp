@@ -1,5 +1,5 @@
 // Partners' page: what the extra private links show. Only each partner's
-// share of the monthly net profit, read from the "نسب الشركاء" tab
+// share of the monthly net profit (amounts only — no rates), read from the "نسب الشركاء" tab
 // (partners in rows 4-6: name A, rate B up to the switch date in E3, rate C
 // from it; totals on row 9, then one row per month, newest first; shares in
 // columns C, D, E). Nothing else from the sheet —
@@ -17,12 +17,8 @@ let cache = { at: 0, data: null };
 export async function buildPartnersData() {
   if (cache.data && Date.now() - cache.at < CACHE_MS) return cache.data;
   const rows = await sheets.getValues(SHEET_ID, `'${TAB}'!A1:E80`);
-  const raw = await sheets.getRawValues(SHEET_ID, `'${TAB}'!E3`).catch(() => []);
-  const switchSerial = Number(raw?.[0]?.[0]) || Infinity;
-  const todaySerial = Date.now() / 86_400_000 + 25569; // days since 1899-12-30 (Sheets serial)
-  const col = todaySerial >= switchSerial ? 2 : 1;     // current rate column
   const idx = [3, 4, 5];
-  const partners = idx.map((i) => ({ name: cell(rows[i], 0), pct: cell(rows[i], col) })).filter((p) => p.name);
+  const partners = idx.map((i) => ({ name: cell(rows[i], 0) })).filter((p) => p.name); // names only: rates are not shown
   const keep = idx.map((i, k) => (cell(rows[i], 0) ? k : -1)).filter((k) => k >= 0);
   // Row 9 is "الإجمالي", then one row per month, newest first (the tab
   // lists months from the start month to today; each starts from zero on the 1st).
@@ -104,12 +100,12 @@ function render(d) {
   const P = d.partners || [];
   const cur = d.months[0];
   const cards = h('section', { class: 'cards' }, P.map((p, i) => h('div', { class: 'card' + (i ? ' p2' : '') },
-    h('div', { class: 'who' }, h('span', {}, p.name), h('span', { class: 'pct num' }, p.pct)),
+    h('div', { class: 'who' }, h('span', {}, p.name)),
     h('div', { class: 'lbl' }, cur ? 'حساب ' + cur.month + ' (لسه بيتحسب)' : 'الشهر الحالي'),
     h('div', { class: 'val' }, money(cur ? cur.shares[i] : '-')),
     h('div', { class: 'now' }, 'الإجمالي من بداية الحساب: ', money(d.total ? d.total[i] : '-')))));
   const table = h('table', {},
-    h('thead', {}, h('tr', {}, h('th', {}, 'الشهر'), P.map((p) => h('th', { class: 'n' }, p.name + ' (' + p.pct + ')')))),
+    h('thead', {}, h('tr', {}, h('th', {}, 'الشهر'), P.map((p) => h('th', { class: 'n' }, p.name)))),
     h('tbody', {}, d.months.map((m, j) => h('tr', {},
       h('td', {}, m.month, j === 0 ? h('span', { class: 'live' }, 'لسه بيتحسب') : null),
       P.map((_, i) => h('td', { class: 'n' }, money(m.shares[i])))))),
