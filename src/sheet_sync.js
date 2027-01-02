@@ -455,10 +455,14 @@ async function syncPersonalMoney(tabs) {
   const start = process.env.MONEY_PROFIT_START || '2026-11-01';
   const wanted = [];
   const daily = [];
-  // Partners: total % (B4+B5) and start date (B6) from the partners tab; ad tax % from الافتراضات B16.
-  const pt = await sheets.getRawValues(SHEET_ID, `'نسب الشركاء'!B4:B6`).catch(() => []);
-  const pct = (Number(pt?.[0]?.[0]) || 0) + (Number(pt?.[1]?.[0]) || 0);
-  const pStart = typeof pt?.[2]?.[0] === 'number' ? serialToDate(pt[2][0]) : '9999-12-31';
+  // Partners tab: rows 4-6 = partners (B = rate up to the switch date, C = rate from it),
+  // E3 = switch date, B7 = start date. Ad tax % from الافتراضات B16.
+  const pt = await sheets.getRawValues(SHEET_ID, `'نسب الشركاء'!B3:E7`).catch(() => []);
+  const sumCol = (c) => [1, 2, 3].reduce((t, r) => t + (Number(pt?.[r]?.[c]) || 0), 0);
+  const pctOld = sumCol(0), pctNew = sumCol(1);
+  const switchOn = typeof pt?.[0]?.[3] === 'number' ? serialToDate(pt[0][3]) : '9999-12-31';
+  const pStart = typeof pt?.[4]?.[0] === 'number' ? serialToDate(pt[4][0]) : '9999-12-31';
+  const pctOn = (d) => (d >= switchOn ? pctNew : pctOld);
   const tax = Number((await sheets.getRawValues(SHEET_ID, `'الافتراضات'!B16`).catch(() => []))?.[0]?.[0]) || 0;
   for (const key of [prev, month]) {
     const tab = findMonthTab(tabs, key);
@@ -473,7 +477,7 @@ async function syncPersonalMoney(tabs) {
       if (d < start || d > today || !d.startsWith(key)) continue; // today's row keeps updating through the day
       const p = profit[d] || 0, a = (ads[d] || 0) * (1 + tax);
       if (!p && !a) continue;
-      daily.push(dailyRow(d, orders[d], p, a, d >= pStart ? pct : 0));
+      daily.push(dailyRow(d, orders[d], p, a, d >= pStart ? pctOn(d) : 0));
     }
   }
   const salary = Number(process.env.MONEY_SALARY || 0);

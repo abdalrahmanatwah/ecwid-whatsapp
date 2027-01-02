@@ -1,7 +1,8 @@
 // Partners' page: what the extra private links show. Only each partner's
 // share of the monthly net profit, read from the "نسب الشركاء" tab
-// (names in A4:A5, percentages in B4:B5, totals on row 8, then one row
-// per month, newest first; shares in columns C and D). Nothing else from the sheet —
+// (partners in rows 4-6: name A, rate B up to the switch date in E3, rate C
+// from it; totals on row 9, then one row per month, newest first; shares in
+// columns C, D, E). Nothing else from the sheet —
 // no sales, net profit, supplier or wholesale figures — is sent to the page.
 
 import * as sheets from './google_sheets.js';
@@ -15,16 +16,23 @@ let cache = { at: 0, data: null };
 
 export async function buildPartnersData() {
   if (cache.data && Date.now() - cache.at < CACHE_MS) return cache.data;
-  const rows = await sheets.getValues(SHEET_ID, `'${TAB}'!A1:D60`);
-  const partners = [3, 4].map((i) => ({ name: cell(rows[i], 0), pct: cell(rows[i], 1) })).filter((p) => p.name);
-  // Row 8 is "الإجمالي", then one row per month, newest first (the tab
+  const rows = await sheets.getValues(SHEET_ID, `'${TAB}'!A1:E80`);
+  const raw = await sheets.getRawValues(SHEET_ID, `'${TAB}'!E3`).catch(() => []);
+  const switchSerial = Number(raw?.[0]?.[0]) || Infinity;
+  const todaySerial = Date.now() / 86_400_000 + 25569; // days since 1899-12-30 (Sheets serial)
+  const col = todaySerial >= switchSerial ? 2 : 1;     // current rate column
+  const idx = [3, 4, 5];
+  const partners = idx.map((i) => ({ name: cell(rows[i], 0), pct: cell(rows[i], col) })).filter((p) => p.name);
+  const keep = idx.map((i, k) => (cell(rows[i], 0) ? k : -1)).filter((k) => k >= 0);
+  // Row 9 is "الإجمالي", then one row per month, newest first (the tab
   // lists months from the start month to today; each starts from zero on the 1st).
   const months = [];
   let total = null;
-  for (const r of rows.slice(7)) {
+  for (const r of rows.slice(8)) {
     const label = cell(r, 0);
     if (!label) continue;
-    const shares = [cell(r, 2), cell(r, 3)];
+    const all = [cell(r, 2), cell(r, 3), cell(r, 4)];
+    const shares = keep.map((k) => all[k]);
     if (label === 'الإجمالي') total = shares;
     else months.push({ month: label, shares });
   }
@@ -52,7 +60,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex S
 .wrap{max-width:760px;margin:0 auto;padding:24px 16px 56px}
 .brand b{font-size:28px;letter-spacing:-.5px}.brand b span{color:var(--accent)}
 .brand small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:20px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:20px 0}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
 .card .who{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
 .pct{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
